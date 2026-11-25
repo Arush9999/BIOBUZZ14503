@@ -23,8 +23,8 @@ public class LimelightVision {
 
 
     private static final int[][] RED_CELLS = {
-            {30, 33},
-            {34, 37}
+            {30, 31, 32, 33},
+            {34, 35, 36, 37}
     };
 
     private static final int[][] BLUE_CELLS = {
