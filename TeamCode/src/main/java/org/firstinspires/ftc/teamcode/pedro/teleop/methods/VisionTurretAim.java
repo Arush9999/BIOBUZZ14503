@@ -10,20 +10,40 @@ import org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants;
 /**
  * Closes the loop between LimelightVision and Turret.
  *
- * How it stays smooth and still:
- *  1. When a settled camera frame shows an error, it computes a servo SETPOINT.
- *  2. Every loop the turret eases toward that setpoint with a velocity limit (smooth motion).
- *  3. After the turret ARRIVES it waits SETTLE_MS so the camera frame reflects the final
- *     position, and only then looks at the error again (no reacting to old frames).
- *  4. HARD STOP: once |error| <= DEADBAND_DEG the turret is frozen. No servo commands are
- *     sent at all until |error| > RELEASE_DEG for the confirmation frames.
+ * Every NEW Limelight frame, the horizontal error (tx) of the alliance hive AprilTags
+ * is converted to a servo-position correction and applied to the turret.
  *
  * Sign convention (from Turret): position HIGH->LOW = CW, LOW->HIGH = CCW.
- * Limelight tx > 0 means target is RIGHT of the crosshair => rotate CW => position decreases.
- * Flip SIGN if the turret runs away from the target.
+ * Limelight tx > 0 means the target is to the RIGHT of the crosshair, so the turret
+ * must rotate CW => servo position decreases. Flip SIGN if your camera is mounted
+ * mirrored / the turret runs away from the target.
  *
- * If the hive is not seen for LOST_TIMEOUT_MS it falls back to odometry aim (when a
- * Follower is provided), otherwise it holds position.
+ * If the hive is not seen for LOST_TIMEOUT_MS, it falls back to odometry aim
+ * (when a Follower is provided), otherwise it holds the last position.
+ *
+ * Call vision.update() BEFORE calling update() here each loop.
+ package org.firstinspires.ftc.teamcode.pedro.teleop.methods;
+
+ import com.acmerobotics.dashboard.config.Config;
+ import com.pedropathing.follower.Follower;
+ import com.qualcomm.robotcore.util.Range;
+
+ import org.firstinspires.ftc.robotcore.external.Telemetry;
+ import org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants;
+
+ /**
+ * Closes the loop between LimelightVision and Turret.
+ *
+ * Every NEW Limelight frame, the horizontal error (tx) of the alliance hive AprilTags
+ * is converted to a servo-position correction and applied to the turret.
+ *
+ * Sign convention (from Turret): position HIGH->LOW = CW, LOW->HIGH = CCW.
+ * Limelight tx > 0 means the target is to the RIGHT of the crosshair, so the turret
+ * must rotate CW => servo position decreases. Flip SIGN if your camera is mounted
+ * mirrored / the turret runs away from the target.
+ *
+ * If the hive is not seen for LOST_TIMEOUT_MS, it falls back to odometry aim
+ * (when a Follower is provided), otherwise it holds the last position.
  *
  * Call vision.update() BEFORE calling update() here each loop.
  */
@@ -33,37 +53,19 @@ public class VisionTurretAim {
     // ---------------- TUNABLES (FTC Dashboard) ----------------
     /** +1 or -1. Flip if turret turns away from the hive. */
     public static double SIGN = -1.0;
-
-    /** Fraction of a large error corrected per move. */
-    public static double KP = 0.8;
-    /** Fraction of a small error corrected per move (gentler, avoids overshoot). */
-    public static double KP_NEAR = 0.5;
-    /** Use KP_NEAR when |error| is within this (deg). */
-    public static double NEAR_DEG = 6.0;
-    /** Aim offset in degrees (shifts where the shot "centers" in the camera view). */
+    /** Fraction of the measured error corrected per new frame (0..1). */
+    public static double KP = 0.5;
+    /** Aim offset in degrees (shift where the shot "centers" in the camera view). */
     public static double TX_OFFSET_DEG = 0.0;
-
-    /** STOP completely when |error| is at or below this (deg). */
-    public static double DEADBAND_DEG = 1.5;
-    /** After stopping, resume only if |error| exceeds this (deg). Keep > DEADBAND_DEG. */
-    public static double RELEASE_DEG = 2.5;
-    /** Small errors must persist this many frames (averaged) before the turret moves. */
-    public static int CONFIRM_FRAMES = 2;
-
-    /** Max servo-position change requested per correction. */
-    public static double MAX_STEP_POS = 0.04;
-    /** Max turret speed in servo-position units per second. Lower = smoother/slower. */
-    public static double MAX_VEL = 0.8;
-    /** Easing rate (1/s). Higher = snappier approach, lower = softer. */
-    public static double EASE_RATE = 10.0;
-    /** Slowest allowed speed (pos/s) so the turret always finishes its move. */
-    public static double MIN_VEL = 0.12;
-    /** Within this of the setpoint counts as arrived (servo-position units). */
-    public static double ARRIVE_EPS = 0.0005;
-
-    /** Wait after the turret ARRIVES before trusting a camera frame (camera latency, ms). */
-    public static long SETTLE_MS = 60;
-    /** How long after losing the hive before falling back to odometry. */
+    /** Do not move when |error| is below this (deg). */
+    public static double DEADBAND_DEG = 1.0;
+    /** Max servo-position change per correction. */
+    public static double MAX_STEP_POS = 0.015;
+    /** Minimum wait after each move before trusting the next frame. */
+    public static long SETTLE_MS = 40;
+    /** Extra wait per unit of servo travel (ms per 1.0 position) so big moves settle longer. */
+    public static double SETTLE_MS_PER_POS = 1500;
+    /** How long after losing the hive before falling back to odometry (rides through flicker). */
     public static long LOST_TIMEOUT_MS = 250;
     /** Minimum visible tags in the chosen cell to trust it. */
     public static int MIN_TAGS = 1;
@@ -72,20 +74,12 @@ public class VisionTurretAim {
     private final Turret turret;
 
     private boolean locked = false;
-    private boolean tracking = false;
-    private boolean holding = false;
-    private boolean moving = false;
-    private double setpoint = 0.5;
-    private long arrivedMs = 0;
-
     private double lastErrorDeg = Double.NaN;
     private int lastCell = -1;
     private int lastTagCount = 0;
     private long lastSeenMs = 0;
-    private long lastNs = 0;
-
-    private double errSum = 0.0;
-    private int errCount = 0;
+    private long lastMoveMs = 0;
+    private long settleNeededMs = 0;
 
     public VisionTurretAim(LimelightVision vision, Turret turret) {
         this.vision = vision;
@@ -100,10 +94,8 @@ public class VisionTurretAim {
     /** Vision aiming with odometry fallback when the hive is lost. */
     public void update(Follower follower) {
         long now = System.currentTimeMillis();
-        long nowNs = System.nanoTime();
-        double dt = lastNs == 0L ? 0.02 : Range.clip((nowNs - lastNs) / 1.0e9, 0.001, 0.1);
-        lastNs = nowNs;
 
+        // Pick the hive cell (group of 4 tags) with the most visible tags.
         int cell = bestCell();
         double avgTx = cell >= 0 ? averageTx(cell) : Double.NaN;
 
@@ -112,127 +104,34 @@ public class VisionTurretAim {
             lastCell = cell;
             locked = true;
 
-            // (Re)start tracking from wherever the turret currently is.
-            if (!tracking) {
-                tracking = true;
-                setpoint = turret.getPosition();
-                moving = false;
-                holding = false;
-                arrivedMs = now;
-                resetFilter();
-            }
+            // Only act on fresh data so stale frames are not applied repeatedly.
+            if (vision.hasNewFrame() && now - lastMoveMs >= settleNeededMs) {
+                double error = avgTx - TX_OFFSET_DEG;
+                lastErrorDeg = error;
 
-            stepTurret(dt, now);
-
-            // Judge the error only when stationary, settled, and the frame is new.
-            if (!moving && vision.hasNewFrame() && now - arrivedMs >= SETTLE_MS) {
-                processFrame(avgTx - TX_OFFSET_DEG, now);
+                if (Math.abs(error) > DEADBAND_DEG) {
+                    double deltaPos = SIGN * -error * KP * Constants.TURRET_DEGREE_TO_SERVO;
+                    deltaPos = Range.clip(deltaPos, -MAX_STEP_POS, MAX_STEP_POS);
+                    turret.setPosition(turret.getPosition() + deltaPos);
+                    lastMoveMs = now;
+                    settleNeededMs = SETTLE_MS
+                            + (long) (Math.abs(deltaPos) * SETTLE_MS_PER_POS);
+                }
             }
             return;
         }
 
-        // Hive not visible: finish any move in progress, then hold.
+        // Hive not visible.
         lastErrorDeg = Double.NaN;
         lastCell = -1;
         lastTagCount = 0;
-        resetFilter();
-        stepTurret(dt, now);
 
         if (now - lastSeenMs > LOST_TIMEOUT_MS) {
             locked = false;
-            tracking = false;
-            moving = false;
-            holding = false;
             if (follower != null) {
                 turret.aimAtGoal(follower);
             }
         }
-    }
-
-    /** Decide whether to start a new move based on the latest settled frame. */
-    private void processFrame(double error, long now) {
-        lastErrorDeg = error;
-        double absErr = Math.abs(error);
-
-        // HARD STOP: while holding, ignore everything inside the release band.
-        if (holding) {
-            if (absErr < RELEASE_DEG) {
-                resetFilter();
-                return;
-            }
-            holding = false;
-        }
-
-        // Inside the deadband: freeze. No servo commands are sent from here on.
-        if (absErr <= DEADBAND_DEG) {
-            holding = true;
-            resetFilter();
-            return;
-        }
-
-        // Large errors act immediately; small errors are confirmed over several frames.
-        errSum += error;
-        errCount++;
-        int needed = absErr > NEAR_DEG ? 1 : Math.max(1, CONFIRM_FRAMES);
-        if (errCount < needed) {
-            return;
-        }
-
-        double useError = errSum / errCount;
-        resetFilter();
-
-        if (Math.abs(useError) <= DEADBAND_DEG) {
-            holding = true;
-            return;
-        }
-
-        double gain = Math.abs(useError) > NEAR_DEG ? KP : KP_NEAR;
-        double deltaPos = SIGN * -useError * gain * Constants.TURRET_DEGREE_TO_SERVO;
-        deltaPos = Range.clip(deltaPos, -MAX_STEP_POS, MAX_STEP_POS);
-
-        double pos = turret.getPosition();
-        setpoint = Range.clip(pos + deltaPos, Constants.TURRET_MIN, Constants.TURRET_MAX);
-
-        if (Math.abs(setpoint - pos) <= ARRIVE_EPS) {
-            // Already at a travel limit; nothing more to do.
-            setpoint = pos;
-            holding = true;
-        } else {
-            moving = true;
-        }
-    }
-
-    /** Ease the turret toward the setpoint with a velocity limit. Sends nothing when idle. */
-    private void stepTurret(double dt, long now) {
-        if (!moving) {
-            return;
-        }
-
-        double pos = turret.getPosition();
-        double delta = setpoint - pos;
-
-        if (Math.abs(delta) <= ARRIVE_EPS) {
-            if (delta != 0.0) {
-                turret.setPosition(setpoint);
-            }
-            moving = false;
-            arrivedMs = now;
-            return;
-        }
-
-        double step = delta * EASE_RATE * dt;
-        double maxStep = MAX_VEL * dt;
-        double minStep = MIN_VEL * dt;
-        step = Range.clip(step, -maxStep, maxStep);
-        if (Math.abs(step) < minStep) {
-            step = Math.signum(delta) * Math.min(Math.abs(delta), minStep);
-        }
-        turret.setPosition(pos + step);
-    }
-
-    private void resetFilter() {
-        errSum = 0.0;
-        errCount = 0;
     }
 
     // ---------------- helpers ----------------
@@ -261,6 +160,7 @@ public class VisionTurretAim {
         }
         return n == 0 ? Double.NaN : sum / n;
     }
+    
 
     // ---------------- status ----------------
 
@@ -268,9 +168,9 @@ public class VisionTurretAim {
         return locked;
     }
 
-    /** True when the turret has stopped inside the deadband. */
     public boolean isCentered() {
-        return locked && holding;
+        return locked && Double.isFinite(lastErrorDeg)
+                && Math.abs(lastErrorDeg) <= DEADBAND_DEG;
     }
 
     public double getErrorDeg() {
@@ -280,12 +180,10 @@ public class VisionTurretAim {
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addLine("----- VISION AIM -----");
         telemetry.addData("Hive Locked", locked);
-        telemetry.addData("Holding (stopped)", holding);
-        telemetry.addData("Moving", moving);
+        telemetry.addData("Centered", isCentered());
         telemetry.addData("Using Cell", lastCell);
         telemetry.addData("Tags In Cell", lastTagCount);
         telemetry.addData("Error (deg)", lastErrorDeg);
         telemetry.addData("Turret Position", turret.getPosition());
-        telemetry.addData("Setpoint", setpoint);
     }
 }
