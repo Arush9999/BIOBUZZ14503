@@ -4,55 +4,57 @@ import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.infinite;
 import static com.pedropathing.ivy.groups.Groups.parallel;
 import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.BLUE_GOAL_X;
-import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.BLUE_GOAL_Y;
-import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.BLUE_START_X;
-import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.BLUE_START_Y;
-import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.GOAL_X;
-import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.GOAL_Y;
-import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.INTAKE_TRIGGER_DEADZONE;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.BLUE_START_OFFSET_X;
 import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_GOAL_X;
-import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_GOAL_Y;
-import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_START_X;
-import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_START_Y;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_START_FAR_HEADING_DEG;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_START_FAR_X;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_START_FAR_Y;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_START_NEAR_HEADING_DEG;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_START_NEAR_X;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_START_NEAR_Y;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_BURST_OFFSET;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_HYSTERESIS;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_HYSTERESIS_STEP;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_ON_POWER;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_STEP;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY;
 import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.START_HEADING_DEG;
 import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.START_X;
 import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.START_Y;
-import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.FEED_GATE_TIMEOUT_SEC;
 import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.TRANSFER_REVERSE_POWER;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.TRANSFER_SHOOT_POWER;
+import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.TURRET_CENTER;
 import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.TURRET_STEP;
 
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.pedro.misc.Constants;
+import org.firstinspires.ftc.teamcode.pedro.misc.PoseStorage;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Drivetrain;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.FlowerFlap;
-import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Shooter;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Intake;
+import org.firstinspires.ftc.teamcode.pedro.teleop.methods.LimelightVision;
+import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Shooter;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Transfer;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Turret;
+import org.firstinspires.ftc.teamcode.pedro.teleop.methods.VisionOdometryFusion;
 
 /**
- * BIOBUZZ competition teleop with bang-bang {@link Shooter}.
- * Bang-bang / feed numbers are hardcoded here (not driver-tunable).
- * Retune with Shooter_BangBang tester, then update the constants below.
+ * Shared competition teleop. Alliance is fixed by subclasses
+ * ({@link BIOBUZZ_TeleOp_Red} / {@link BIOBUZZ_TeleOp_Blue}).
  *
- * PS5 layout (Driver Station: Options + Cross to link).
+ * Manual turret: starts at 0.5; X/B nudge; A and Y both reset to 0.5.
  */
-@TeleOp(name = "BIOBUZZ TeleOp", group = "BIOBUZZ")
-public class BIOBUZZ_TeleOp extends OpMode {
+public abstract class BIOBUZZ_TeleOp extends OpMode {
 
-    // ---- Bang-bang / feed (hardcoded; update after tester tuning) ----
-    private static final double TARGET_VELOCITY = 1825; // ticks/s
-    private static final double HYSTERESIS = 5;         // ticks/s each side
-    private static final double ON_POWER = 1.0;
-    private static final double BURST_OFFSET = 40.0;    // extra ticks/s while feeding
-    private static final double FEED_POWER = 1.0;
+    protected abstract boolean isRedAlliance();
 
     private Follower follower;
     private Drivetrain drive;
@@ -61,74 +63,102 @@ public class BIOBUZZ_TeleOp extends OpMode {
     private FlowerFlap flowerFlap;
     private Shooter shooter;
     private Turret turret;
+    private LimelightVision vision;
+    private VisionOdometryFusion poseFusion;
 
     private boolean lastShooterToggle = false;
     private boolean lastFlowerFlap = false;
     private boolean lastResetPose = false;
-    private boolean lastAllianceToggle = false;
-    private boolean lastAutoAimToggle = false;
-    private boolean lastModeToggle = false;
-    private boolean redAlliance = true;
-    private boolean autoAim = false;
-    /** GP2 PS: start forward; toggles to auto-aim, again back to forward. */
-    private boolean forwardOnly = true;
+    private boolean lastTurretCenterA = false;
+    private boolean lastTargetUp = false;
+    private boolean lastTargetDown = false;
+    private boolean lastHystLeft = false;
+    private boolean lastHystRight = false;
+    private boolean lastFusionToggle = false;
+    private boolean redAlliance;
+    private boolean startNear = true;
 
-    // Feed state
     private boolean feeding = false;
-    private boolean waitingForSpeed = false;
-    private long feedRequestNs = 0L;
     private double transferPower = 0.0;
+    private boolean usingHandoff = false;
 
     @Override
     public void init() {
+        redAlliance = isRedAlliance();
+
         Scheduler.reset();
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        telemetry.setMsTransmissionInterval(100);
 
         for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
 
         follower = Constants.create(hardwareMap);
-        applyAlliance();
-        resetStartPose();
+        applyStartPoseConstants();
+        if (PoseStorage.isFreshFor(redAlliance)) {
+            applyHandoffPose();
+        } else {
+            resetStartPose();
+        }
 
         drive = new Drivetrain(hardwareMap);
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
         flowerFlap = new FlowerFlap(hardwareMap);
-        applyBangBangDefaults();
         shooter = new Shooter(hardwareMap);
-        shooter.setTargetVelocity(TARGET_VELOCITY);
         turret = new Turret(hardwareMap);
         turret.clearTrim();
-        turret.setPosition(0.5);
+        turret.setPosition(TURRET_CENTER);
 
-        telemetry.addLine("BIOBUZZ TELEOP (PS5)");
-        telemetry.addLine("Sticks = drive");
-        telemetry.addLine("R2/L2 = intake in/out");
-        telemetry.addLine("R1 = shoot (waits for wheel speed) | Cross = feed anyway");
-        telemetry.addLine("L1 = flower flap | Options = shooter toggle (ON at play)");
-        telemetry.addLine("GP2 Dpad L/R = turret trim | PS = auto-aim / forward");
-        telemetry.addLine("Square = red/blue | Triangle = auto aim | Share = reset pose");
+        vision = new LimelightVision(hardwareMap, redAlliance);
+        poseFusion = new VisionOdometryFusion(vision, follower);
+
+        telemetry.addLine("BIOBUZZ TELEOP " + (redAlliance ? "RED" : "BLUE") + " (PS5)");
+        telemetry.addLine("Init: Dpad Up = near (y=8@90) | Down = far (y=136@270)");
+        telemetry.addLine("Shooter ON at play | Turret MANUAL (0.5 default)");
+        telemetry.addLine("Pose Kalman: Limelight MegaTag2 + Pinpoint (Y toggles)");
+        addControls();
         telemetry.addData("Bang-bang", "tgt %.0f  hyst ±%.0f  on %.2f  burst %.0f  feed %.2f",
-                TARGET_VELOCITY, HYSTERESIS, ON_POWER, BURST_OFFSET, FEED_POWER);
-        telemetry.update();
+                SHOOTER_TARGET_VELOCITY, SHOOTER_HYSTERESIS, SHOOTER_ON_POWER,
+                SHOOTER_BURST_OFFSET, TRANSFER_SHOOT_POWER);
+        showInitTelemetry();
     }
 
-    /** Push hardcoded values into Constants so {@link Shooter} uses them. */
-    private void applyBangBangDefaults() {
-        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY =
-                TARGET_VELOCITY;
-        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_HYSTERESIS =
-                HYSTERESIS;
-        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_ON_POWER =
-                ON_POWER;
-        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_BURST_OFFSET =
-                BURST_OFFSET;
+    @Override
+    public void init_loop() {
+        if (gamepad1.dpad_up && !startNear) {
+            startNear = true;
+            applyStartPoseConstants();
+            resetStartPose();
+        }
+        if (gamepad1.dpad_down && startNear) {
+            startNear = false;
+            applyStartPoseConstants();
+            resetStartPose();
+        }
+        showInitTelemetry();
+    }
+
+    private void showInitTelemetry() {
+        telemetry.addData("Start side", startNear ? "NEAR" : "FAR");
+        telemetry.addData("Pose source", usingHandoff
+                ? "AUTO HANDOFF (D-pad up/down to override)" : "START CONSTANTS (no recent auto)");
+        telemetry.addData("Start pose", "%.0f, %.0f @ %.0f°",
+                usingHandoff ? PoseStorage.x() : START_X,
+                usingHandoff ? PoseStorage.y() : START_Y,
+                usingHandoff ? PoseStorage.headingDeg() : START_HEADING_DEG);
+        telemetry.addData("Turret @ start", "%.3f",
+                turret != null ? turret.getPosition() : Double.NaN);
+        telemetry.update();
     }
 
     @Override
     public void start() {
         shooter.setRunning(true);
+        turret.setPosition(TURRET_CENTER);
+        vision.start();
+        poseFusion.resetToOdometry();
         schedule(parallel(
                 drive.teleOpCommand(
                         () -> -gamepad1.left_stick_y,
@@ -140,7 +170,7 @@ public class BIOBUZZ_TeleOp extends OpMode {
                         () -> gamepad1.left_trigger
                 ),
                 infinite(this::updateFeed),
-                infinite(this::updateTurretAim),
+                infinite(this::updateManualTurret),
                 infinite(this::handleButtons),
                 infinite(this::showTelemetry)
         ));
@@ -149,6 +179,7 @@ public class BIOBUZZ_TeleOp extends OpMode {
     @Override
     public void loop() {
         follower.update();
+        poseFusion.update();
         shooter.update();
         Scheduler.execute();
     }
@@ -156,45 +187,21 @@ public class BIOBUZZ_TeleOp extends OpMode {
     @Override
     public void stop() {
         Scheduler.reset();
+        vision.stop();
         intake.stop();
         transfer.stop();
         shooter.stop();
         drive.stop();
     }
 
-    /**
-     * R1 starts a burst only when the wheel is at speed. Once started it keeps feeding while R1
-     * is held, at full transfer power.
-     */
     private void updateFeed() {
-        boolean intakeActive = gamepad1.right_trigger > INTAKE_TRIGGER_DEADZONE
-                || gamepad1.left_trigger > INTAKE_TRIGGER_DEADZONE;
-        boolean wantFeed = gamepad1.right_bumper; // R1
-        long now = System.nanoTime();
-
-        if (!wantFeed) {
-            feeding = false;
-            waitingForSpeed = false;
-        } else if (!feeding) {
-            if (!waitingForSpeed) {
-                waitingForSpeed = true;
-                feedRequestNs = now;
-            }
-            double waited = (now - feedRequestNs) / 1.0e9;
-            boolean gateOpen = !shooter.isRunning()
-                    || shooter.atSpeed()
-                    || gamepad1.cross
-                    || waited >= FEED_GATE_TIMEOUT_SEC;
-            if (gateOpen) {
-                feeding = true;
-                waitingForSpeed = false;
-            }
-        }
+        boolean intakeActive = intake.isActive(gamepad1.right_trigger, gamepad1.left_trigger);
+        feeding = gamepad1.right_bumper;
 
         shooter.setFeeding(feeding && shooter.isRunning());
 
         if (feeding) {
-            transferPower = FEED_POWER;
+            transferPower = TRANSFER_SHOOT_POWER;
         } else if (intakeActive) {
             transferPower = -TRANSFER_REVERSE_POWER;
         } else {
@@ -204,94 +211,118 @@ public class BIOBUZZ_TeleOp extends OpMode {
     }
 
     private void handleButtons() {
-        boolean shooterToggle = gamepad1.options;
+        boolean shooterToggle = gamepad1.start || gamepad1.options;
         if (shooterToggle && !lastShooterToggle) {
             shooter.toggle();
         }
         lastShooterToggle = shooterToggle;
 
-        boolean flowerToggle = gamepad1.left_bumper; // L1
+        boolean flowerToggle = gamepad1.left_bumper;
         if (flowerToggle && !lastFlowerFlap) {
             flowerFlap.toggle();
         }
         lastFlowerFlap = flowerToggle;
 
-        if (gamepad1.square && !lastAllianceToggle) {
-            redAlliance = !redAlliance;
-            applyAlliance();
-            resetStartPose();
-            turret.clearTrim();
-            if (forwardOnly) {
-                turret.holdForward();
-            } else if (autoAim) {
-                turret.update(follower);
-            }
-        }
-        lastAllianceToggle = gamepad1.square;
-
-        if (gamepad1.triangle && !lastAutoAimToggle) {
-            autoAim = !autoAim;
-        }
-        lastAutoAimToggle = gamepad1.triangle;
-
-        boolean resetPose = gamepad1.share;
+        boolean resetPose = gamepad1.back || gamepad1.share;
         if (resetPose && !lastResetPose) {
             resetStartPose();
-            turret.clearTrim();
-            if (forwardOnly) {
-                turret.holdForward();
-            } else if (autoAim) {
-                turret.update(follower);
-            }
+            poseFusion.resetToOdometry();
         }
         lastResetPose = resetPose;
 
-        boolean modePressed = gamepad2.ps;
-        if (modePressed && !lastModeToggle) {
-            forwardOnly = !forwardOnly;
-            turret.clearTrim();
-            if (forwardOnly) {
-                autoAim = false;
-                turret.holdForward();
-            } else {
-                autoAim = true;
-                turret.update(follower);
+        // Y = toggle pose Kalman fusion (turret center still on A)
+        boolean fusionToggle = gamepad1.y;
+        if (fusionToggle && !lastFusionToggle) {
+            poseFusion.setEnabled(!poseFusion.isEnabled());
+            if (poseFusion.isEnabled()) {
+                poseFusion.resetToOdometry();
             }
         }
-        lastModeToggle = modePressed;
+        lastFusionToggle = fusionToggle;
+
+        // Dpad U/D = target speed, L/R = hysteresis (match play only; init uses U/D for near/far)
+        boolean up = gamepad1.dpad_up;
+        boolean down = gamepad1.dpad_down;
+        boolean left = gamepad1.dpad_left;
+        boolean right = gamepad1.dpad_right;
+        if (up && !lastTargetUp) {
+            shooter.setTargetVelocity(shooter.getTargetVelocity() + SHOOTER_TARGET_STEP);
+        }
+        if (down && !lastTargetDown) {
+            shooter.setTargetVelocity(Math.max(0, shooter.getTargetVelocity() - SHOOTER_TARGET_STEP));
+        }
+        if (right && !lastHystRight) {
+            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_HYSTERESIS +=
+                    SHOOTER_HYSTERESIS_STEP;
+        }
+        if (left && !lastHystLeft) {
+            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_HYSTERESIS =
+                    Math.max(0, SHOOTER_HYSTERESIS - SHOOTER_HYSTERESIS_STEP);
+        }
+        lastTargetUp = up;
+        lastTargetDown = down;
+        lastHystLeft = left;
+        lastHystRight = right;
     }
 
-    private void updateTurretAim() {
-        if (gamepad2.dpad_right) {
-            turret.nudgeTrim(TURRET_STEP);
+    /** X/B nudge turret; A snaps back to center (0.5). Y toggles pose fusion. */
+    private void updateManualTurret() {
+        if (gamepad1.x) {
+            turret.nudge(-TURRET_STEP);
         }
-        if (gamepad2.dpad_left) {
-            turret.nudgeTrim(-TURRET_STEP);
+        if (gamepad1.b) {
+            turret.nudge(TURRET_STEP);
         }
 
-        if (forwardOnly) {
-            turret.holdForward();
-        } else if (autoAim) {
-            turret.update(follower);
+        boolean centerA = gamepad1.a;
+        if (centerA && !lastTurretCenterA) {
+            turret.clearTrim();
+            turret.setPosition(TURRET_CENTER);
         }
+        lastTurretCenterA = centerA;
     }
 
-    private void applyAlliance() {
-        if (redAlliance) {
-            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.GOAL_X = RED_GOAL_X;
-            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.GOAL_Y = RED_GOAL_Y;
-            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.START_X = RED_START_X;
-            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.START_Y = RED_START_Y;
-        } else {
-            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.GOAL_X = BLUE_GOAL_X;
-            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.GOAL_Y = BLUE_GOAL_Y;
-            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.START_X = BLUE_START_X;
-            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.START_Y = BLUE_START_Y;
+    private void applyStartPoseConstants() {
+        double sx = startNear ? RED_START_NEAR_X : RED_START_FAR_X;
+        double sy = startNear ? RED_START_NEAR_Y : RED_START_FAR_Y;
+        double sh = startNear ? RED_START_NEAR_HEADING_DEG : RED_START_FAR_HEADING_DEG;
+        if (!redAlliance) {
+            sx += BLUE_START_OFFSET_X;
+        }
+
+        double goalY = startNear
+                ? org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.AUDIENCE_GOAL_Y
+                : org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SCORING_GOAL_Y;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.GOAL_X =
+                redAlliance ? RED_GOAL_X : BLUE_GOAL_X;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.GOAL_Y = goalY;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_GOAL_Y = goalY;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.BLUE_GOAL_Y = goalY;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.START_X = sx;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.START_Y = sy;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.START_HEADING_DEG = sh;
+    }
+
+    private void applyHandoffPose() {
+        follower.setPose(PoseFactory.degrees().of(
+                PoseStorage.x(), PoseStorage.y(), PoseStorage.headingDeg()));
+        usingHandoff = true;
+        if (!redAlliance) {
+            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.GOAL_X =
+                    144.0 - RED_GOAL_X;
+            org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.GOAL_Y =
+                    144.0 - org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.RED_GOAL_Y;
         }
     }
 
     private void resetStartPose() {
+        usingHandoff = false;
+        applyStartPoseConstants();
         follower.setPose(PoseFactory.degrees().of(START_X, START_Y, START_HEADING_DEG));
+        if (turret != null) {
+            turret.clearTrim();
+            turret.setPosition(TURRET_CENTER);
+        }
     }
 
     private String shooterStatus() {
@@ -301,39 +332,35 @@ public class BIOBUZZ_TeleOp extends OpMode {
         if (feeding) {
             return "FEEDING";
         }
-        if (waitingForSpeed) {
-            return "WAITING FOR SPEED";
-        }
         return shooter.atSpeed() ? "READY" : "SPINNING UP";
     }
 
     private void showTelemetry() {
         Pose pose = follower.pose();
 
-        telemetry.addLine("===== BIOBUZZ TELEOP =====");
-        telemetry.addData("Shooter", shooterStatus());
-        telemetry.addData("Speed / target", "%.0f / %.0f", shooter.getVelocity(), shooter.getTargetVelocity());
-        telemetry.addData("Shot speeds", shooter.shotSpeedsText());
-        telemetry.addData("Shot spread", "%.1f %% (first to last %.1f %%)",
-                shooter.getShotSpreadPercent(), shooter.getShotDropPercent());
-        telemetry.addData("Recovery s", shooter.shotRecoveryText());
-        telemetry.addData("Battery", "%.2f V", shooter.getBatteryVoltage());
-        telemetry.addData("Shooter power", "%.2f (%s)", shooter.getLastPower(), shooter.getMode());
-        telemetry.addData("Bang-bang", "tgt %.0f  hyst ±%.0f  burst %.0f  feed %.2f",
-                TARGET_VELOCITY, HYSTERESIS, BURST_OFFSET, FEED_POWER);
-        telemetry.addData("Transfer", "%.2f", transferPower);
-        telemetry.addData("Loop", "%.0f ms", shooter.getLoopMs());
         telemetry.addData("Alliance", redAlliance ? "RED" : "BLUE");
-        telemetry.addData("Turret mode", forwardOnly ? "FORWARD" : (autoAim ? "AUTO AIM" : "OFF"));
-        telemetry.addData("Goal", "%.0f / %.0f", GOAL_X, GOAL_Y);
-        telemetry.addData("Flower flap", "%.2f", flowerFlap.getPosition());
-        telemetry.addData("Turret pos / trim / deg", "%.3f / %.3f / %.1f",
-                turret.getPosition(), turret.getTrimPos(), turret.getAimDegrees());
-        telemetry.addData("Pose X/Y/H", "%.1f / %.1f / %.1f",
+        telemetry.addData("Start", "%s  %.0f, %.0f @ %.0f°",
+                startNear ? "NEAR" : "FAR", START_X, START_Y, START_HEADING_DEG);
+        telemetry.addData("Shooter", shooterStatus());
+        telemetry.addData("Speed / tgt", "%.0f / %.0f",
+                shooter.getVelocity(), shooter.getTargetVelocity());
+        telemetry.addData("Hysteresis ±", "%.0f", SHOOTER_HYSTERESIS);
+        telemetry.addData("Power", "%.2f (%s)", shooter.getLastPower(), shooter.getMode());
+        telemetry.addData("Transfer", "%.2f", transferPower);
+        telemetry.addData("Turret", "MANUAL  pos %.3f  deg %.1f",
+                turret.getPosition(), turret.getAimDegrees());
+        telemetry.addData("Pose", "%.1f, %.1f @ %.0f",
                 pose.x(), pose.y(), Math.toDegrees(pose.heading()));
-        telemetry.addLine("GP1: sticks drive | R2/L2 intake | R1 shoot | Cross feed anyway | L1 flap");
-        telemetry.addLine("GP1 Options shooter | Square alliance | Triangle aim | Share reset");
-        telemetry.addLine("GP2 Dpad L/R trim | PS = forward/autoaim");
+        poseFusion.addTelemetry(telemetry);
+        vision.addTelemetry(telemetry);
         telemetry.update();
+    }
+
+    private void addControls() {
+        telemetry.addLine("----- CONTROLS -----");
+        telemetry.addLine("Sticks = drive | RT/LT = intake | RB = transfer | LB = flap");
+        telemetry.addLine("Start = shooter | A = turret 0.5 | X/B = turret nudge");
+        telemetry.addLine("Y = pose Kalman on/off | Share = reset start pose");
+        telemetry.addLine("Dpad U/D = target speed | Dpad L/R = hysteresis");
     }
 }
