@@ -28,8 +28,8 @@ public class Shooter_Bang_Bang_Test extends OpMode {
     public static double TARGET_VELOCITY = Constants.SHOOTER_TARGET_VELOCITY;
     public static double HYSTERESIS = Constants.SHOOTER_HYSTERESIS;
     public static double ON_POWER = Constants.SHOOTER_ON_POWER;
-    public static double TARGET_STEP = 25;
-    public static double HYSTERESIS_STEP = 5;
+    public static double TARGET_STEP = Constants.SHOOTER_TARGET_STEP;
+    public static double HYSTERESIS_STEP = Constants.SHOOTER_HYSTERESIS_STEP;
 
     private DcMotorEx shooter;
     private Intake intake;
