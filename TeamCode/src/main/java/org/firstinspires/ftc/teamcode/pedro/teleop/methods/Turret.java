@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.pedro.teleop.methods;
 
-import static com.pedropathing.ivy.commands.Commands.infinite;
 import static com.pedropathing.ivy.commands.Commands.instant;
 
 import com.pedropathing.follower.Follower;
@@ -153,10 +152,6 @@ public class Turret {
         return instant(() -> setAngle(angleDeg));
     }
 
-    public Command autoAimCommand(Follower follower) {
-        return infinite(() -> update(follower));
-    }
-
     /** Slew along the servo number line only — never wraps through the rear. */
     private void slewPositionTo(double targetPos) {
         targetPos = Range.clip(targetPos, Constants.TURRET_MIN, Constants.TURRET_MAX);
@@ -172,6 +167,11 @@ public class Turret {
         return Math.min(
                 Constants.TURRET_POS_AT_MIN_ANGLE,
                 Math.max(Constants.TURRET_POS_AT_MAX_ANGLE, raw));
+    }
+
+    /** Turret angle (deg, robot-relative, 0 = straight forward) for a servo position. */
+    public static double positionToAngleDeg(double pos) {
+        return positionToAngle(pos);
     }
 
     private static double positionToAngle(double pos) {

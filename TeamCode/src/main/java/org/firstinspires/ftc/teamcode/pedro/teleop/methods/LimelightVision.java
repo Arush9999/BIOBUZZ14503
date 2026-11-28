@@ -11,11 +11,15 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
+import org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants;
 
 /**
  * Limelight AprilTag helper for alliance hive cells (4 tags each).
  * After a tip, only the upright cell is scorable — use {@link #getUprightCell()}.
  * Call {@link #update()} once per loop before reading tags / aiming.
+ *
+ * Also exposes MegaTag2 field pose for Kalman fusion with PedroPathing odometry
+ * ({@link #feedRobotOrientation}, {@link #getBotposePedroInches}).
  */
 public class LimelightVision {
 
@@ -46,11 +50,25 @@ public class LimelightVision {
     /** +1 upright, -1 upside-down, 0 unknown — for each cell. */
     private final int[] cellUpright = new int[2];
 
+    private final int[] fitSlots = new int[4];
+    private final double[] fitTx = new double[4];
+    private final double[] fitKOut = new double[1];
+    private double lastFitK = Double.NaN;
+
     public LimelightVision(HardwareMap hardwareMap, boolean redAlliance) {
         this.redAlliance = redAlliance;
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(POLL_RATE);
         limelight.pipelineSwitch(PIPELINE);
+    }
+
+    /**
+     * Feed Pedro heading into MegaTag2. Pedro degrees → Limelight yaw via
+     * {@link Constants#LL_YAW_OFFSET_DEG} (Dashboard-tunable).
+     */
+    public void feedRobotOrientation(double pedroHeadingDeg) {
+        double llYaw = normalizeDeg(pedroHeadingDeg + Constants.LL_YAW_OFFSET_DEG);
+        limelight.updateRobotOrientation(llYaw);
     }
 
     public void start() {
@@ -179,38 +197,211 @@ public class LimelightVision {
     }
 
     /**
-     * Goal-center bearing (deg): fits slot→tx across the 4-tag row and evaluates
-     * at the row midpoint (slot 1.5). Works with ≥2 tags even if one side is blocked.
-     * Falls back to a single tag's tx when only one is visible.
+     * Goal-center bearing (deg): inch-based cluster fit through visible tags
+     * ({@link TagGeometry}, manual Fig 9-15). Works with ≥2 tags even if one
+     * side is blocked. Falls back to a single tag's tx when only one is visible.
      */
     public double uprightGoalCenterTx(int cell) {
-        int[] slots = new int[4];
-        double[] txs = new double[4];
-        int n = collectUprightTagTx(cell, slots, txs);
+        int n = collectUprightTagTx(cell, fitSlots, fitTx);
         if (n == 0) {
             return Double.NaN;
         }
+        // Inch-based cluster fit (HiveTurretAim / manual Fig 9-15). Falls back
+        // to slot midpoint when only one tag is visible.
         if (n == 1) {
-            return txs[0];
+            return fitTx[0];
         }
-        // Least-squares: tx = a + b * slot. Row center at slot 1.5.
-        double sumS = 0, sumT = 0, sumSS = 0, sumST = 0;
-        for (int i = 0; i < n; i++) {
-            double s = slots[i];
-            double t = txs[i];
-            sumS += s;
-            sumT += t;
-            sumSS += s * s;
-            sumST += s * t;
+        double center = TagGeometry.fitCenterTx(fitSlots, fitTx, n, lastFitK, fitKOut);
+        if (Double.isFinite(fitKOut[0])) {
+            lastFitK = fitKOut[0];
         }
-        double denom = n * sumSS - sumS * sumS;
-        if (Math.abs(denom) < 1e-6) {
-            // All same slot (shouldn't happen) — average tx.
-            return sumT / n;
+        return center;
+    }
+
+    /** Last deg/inch scale from {@link #uprightGoalCenterTx}, or NaN. */
+    public double getLastFitK() {
+        return lastFitK;
+    }
+
+    /**
+     * MegaTag2 robot pose converted into PedroPathing field inches
+     * (corner origin). Returns null when unavailable.
+     *
+     * Call {@link #feedRobotOrientation} before {@link #update} each loop.
+     * Prefer {@link #estimatePedroPoseFromHiveTags} for BIOBUZZ — MegaTag does
+     * not apply Fig 9-15 tag-to-opening offsets unless the Limelight fmap does.
+     */
+    public PedroPose getBotposePedroInches() {
+        if (!validFrame || result == null) {
+            return null;
         }
-        double b = (n * sumST - sumS * sumT) / denom;
-        double a = (sumT - b * sumS) / n;
-        return a + b * 1.5;
+        Pose3D botpose = result.getBotpose_MT2();
+        if (botpose == null) {
+            botpose = result.getBotpose();
+        }
+        if (botpose == null || botpose.getPosition() == null) {
+            return null;
+        }
+
+        Position p = botpose.getPosition().toUnit(DistanceUnit.INCH);
+        double pedroX = p.x + Constants.LL_FIELD_ORIGIN_OFFSET_IN;
+        double pedroY = p.y + Constants.LL_FIELD_ORIGIN_OFFSET_IN;
+
+        double yawDeg = Double.NaN;
+        YawPitchRollAngles orientation = botpose.getOrientation();
+        if (orientation != null) {
+            // Undo the offset we fed into MegaTag2 so heading is Pedro-frame.
+            yawDeg = normalizeDeg(
+                    orientation.getYaw(AngleUnit.DEGREES) - Constants.LL_YAW_OFFSET_DEG);
+        }
+
+        int tagCount = 0;
+        if (result.getFiducialResults() != null) {
+            tagCount = result.getFiducialResults().size();
+        }
+        return new PedroPose(pedroX, pedroY, yawDeg, tagCount);
+    }
+
+    /**
+     * Robot Pedro XY from upright alliance hive tags, applying BIOBUZZ Fig 9-15
+     * offsets from each printed tag center to the CELL opening.
+     *
+     * For every visible upright-cell tag: known tag field XY (opening + lateral
+     * offset + face inset) minus the camera→tag vector (Limelight X=right,
+     * Z=forward) rotated by {@code pedroHeadingDeg}, minus camera mount offset.
+     */
+    public PedroPose estimatePedroPoseFromHiveTags(double pedroHeadingDeg) {
+        if (!validFrame || result == null) {
+            return null;
+        }
+        int cell = getUprightCell();
+        if (cell < 0) {
+            return null;
+        }
+
+        double headingRad = Math.toRadians(pedroHeadingDeg);
+        double cos = Math.cos(headingRad);
+        double sin = Math.sin(headingRad);
+
+        double sumX = 0;
+        double sumY = 0;
+        int n = 0;
+
+        int[] ids = cells()[cell];
+        for (int slot = 0; slot < ids.length; slot++) {
+            LLResultTypes.FiducialResult tag = findTag(ids[slot]);
+            if (tag == null) {
+                continue;
+            }
+            if (!tagLooksUpright(tag) && visibleTags[cell] >= 2) {
+                continue;
+            }
+
+            double[] tagXy = TagGeometry.tagFieldXy(ids[slot], redAlliance);
+            if (tagXy == null) {
+                continue;
+            }
+
+            Pose3D camPose = tag.getTargetPoseCameraSpace();
+            if (camPose == null || camPose.getPosition() == null) {
+                continue;
+            }
+            Position p = camPose.getPosition().toUnit(DistanceUnit.INCH);
+            // Limelight camera frame: +X right, +Y down, +Z along optical axis.
+            double forward = p.z;
+            double right = p.x;
+            if (forward < 2.0) {
+                continue;
+            }
+
+            // cam→tag in field frame (Pedro θ CCW from +X).
+            double camToTagX = forward * cos + right * sin;
+            double camToTagY = forward * sin - right * cos;
+
+            // Camera origin in field = tag − cam→tag.
+            double camFieldX = tagXy[0] - camToTagX;
+            double camFieldY = tagXy[1] - camToTagY;
+
+            // Robot center = camera − R(θ)·cameraMount(forward, right).
+            double mountFwd = Constants.LL_CAMERA_FORWARD_IN;
+            double mountRight = Constants.LL_CAMERA_RIGHT_IN;
+            double robotX = camFieldX - (mountFwd * cos + mountRight * sin);
+            double robotY = camFieldY - (mountFwd * sin - mountRight * cos);
+
+            sumX += robotX;
+            sumY += robotY;
+            n++;
+        }
+
+        if (n == 0) {
+            return null;
+        }
+        return new PedroPose(sumX / n, sumY / n, pedroHeadingDeg, n);
+    }
+
+    /**
+     * Best available vision pose for Kalman: hive-tag geometry (with offsets)
+     * when enabled and visible, else MegaTag2 botpose.
+     */
+    public PedroPose getVisionPosePedro(double pedroHeadingDeg) {
+        if (Constants.KF_USE_HIVE_TAG_GEOMETRY) {
+            PedroPose hive = estimatePedroPoseFromHiveTags(pedroHeadingDeg);
+            if (hive != null) {
+                return hive;
+            }
+        }
+        return getBotposePedroInches();
+    }
+
+    /** Average camera-space range (inches) across all visible fiducials, or NaN. */
+    public double averageTagRangeInches() {
+        if (!validFrame || result == null || result.getFiducialResults() == null) {
+            return Double.NaN;
+        }
+        double sum = 0;
+        int n = 0;
+        for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
+            Pose3D pose = tag.getTargetPoseCameraSpace();
+            if (pose == null || pose.getPosition() == null) {
+                continue;
+            }
+            Position p = pose.getPosition().toUnit(DistanceUnit.INCH);
+            double inches = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+            if (inches > 2.0) {
+                sum += inches;
+                n++;
+            }
+        }
+        return n == 0 ? Double.NaN : sum / n;
+    }
+
+    public LLResult getResult() {
+        return result;
+    }
+
+    /** Field pose in Pedro inches (corner origin). */
+    public static final class PedroPose {
+        public final double x;
+        public final double y;
+        public final double headingDeg;
+        public final int tagCount;
+
+        public PedroPose(double x, double y, double headingDeg, int tagCount) {
+            this.x = x;
+            this.y = y;
+            this.headingDeg = headingDeg;
+            this.tagCount = tagCount;
+        }
+    }
+
+    private static double normalizeDeg(double deg) {
+        while (deg > 180.0) {
+            deg -= 360.0;
+        }
+        while (deg < -180.0) {
+            deg += 360.0;
+        }
+        return deg;
     }
 
     public double averageUprightTx(int cell) {
