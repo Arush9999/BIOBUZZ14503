@@ -29,7 +29,7 @@ public class Constants {
 
     // ---- Shooter (bang-bang) ----
     /** Below target - hyst → ON_POWER; above target + hyst → coast. */
-    public static double SHOOTER_TARGET_VELOCITY = 1825;
+    public static double SHOOTER_TARGET_VELOCITY = 1675;
     public static double SHOOTER_HYSTERESIS = 5;
     public static double SHOOTER_ON_POWER = 1.0;
     /** Extra ticks/s on target while feeding. */

@@ -50,7 +50,7 @@ public class Blue_Left_M1_1_Tip_Insurance extends OpMode {
     @Override
     public void init() {
         Scheduler.reset();
-        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY = 1825;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY = 1650;
 
         follower = Constants.create(hardwareMap);
         follower.setPose(paths.startPose());
