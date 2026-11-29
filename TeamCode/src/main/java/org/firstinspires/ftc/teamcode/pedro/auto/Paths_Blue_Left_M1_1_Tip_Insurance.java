@@ -17,13 +17,13 @@ public class Paths_Blue_Left_M1_1_Tip_Insurance {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(90.5, 137.5, 0);
-    private final Pose point1 = poseFactory.of(90.5, 132, 0);
+    private final Pose point1 = poseFactory.of(90.5, 136, 0);
     private final Pose point2 = poseFactory.of(120, 137.5, 0);
     private final Pose point3 = poseFactory.of(134.5, 137.5, 0);
-    private final Pose point4 = poseFactory.of(90.5, 132, 0);
+    private final Pose point4 = poseFactory.of(90.5, 136, 0);
     private final Pose point5 = poseFactory.of(132, 48, 0);
     private final Pose point2Control = poseFactory.of(90.5, 137.5, 180);
-    private final Pose point4Control = poseFactory.of(134, 132, 180);
+    private final Pose point4Control = poseFactory.of(134, 136, 180);
     private final Pose point5Control = poseFactory.of(132, 132, 180);
 
     public Pose startPose() {

@@ -20,12 +20,12 @@ public class Paths_Blue_Left_M1_Dynamic {
 
     // --- Dynamic ---
     private final Pose start = poseFactory.of(90.5, 137.5, 0);
-    private final Pose d1 = poseFactory.of(90.5, 132, 0);
+    private final Pose d1 = poseFactory.of(90.5, 136, 0);
     private final Pose d2 = poseFactory.of(120, 137.5, 0);
     private final Pose d3 = poseFactory.of(134.5, 137.5, 0);
-    private final Pose d4 = poseFactory.of(108, 132, 0);
+    private final Pose d4 = poseFactory.of(108, 136, 0);
     private final Pose d2Control = poseFactory.of(90.5, 137.5, 180);
-    private final Pose d4Control = poseFactory.of(134.5, 132, 180);
+    private final Pose d4Control = poseFactory.of(134.5, 136, 180);
 
     // --- Option 1 (tipped) ---
     private final Pose o1p1 = poseFactory.of(96, 14, 180);
@@ -38,17 +38,17 @@ public class Paths_Blue_Left_M1_Dynamic {
     private final Pose o1p6Control = poseFactory.of(132, 14, 180);
 
     // --- Option 2 (not tipped) ---
-    private final Pose o2p1 = poseFactory.of(90.5, 132, 0);
+    private final Pose o2p1 = poseFactory.of(90.5, 136, 0);
     private final Pose o2p2 = poseFactory.of(127, 96, 0);
-    private final Pose o2p3 = poseFactory.of(108, 132, 0);
+    private final Pose o2p3 = poseFactory.of(108, 136, 0);
     private final Pose o2p2Control1 = poseFactory.of(108, 132, 180);
     private final Pose o2p2Control2 = poseFactory.of(108, 96, 180);
     private final Pose o2p3Control = poseFactory.of(108, 96, 180);
 
     // --- Option 2a (still not tipped) ---
-    private final Pose o2ap1 = poseFactory.of(90.5, 132, 0);
+    private final Pose o2ap1 = poseFactory.of(90.5, 136, 0);
     private final Pose o2ap2 = poseFactory.of(132, 48, 0);
-    private final Pose o2ap2Control = poseFactory.of(132, 132, 180);
+    private final Pose o2ap2Control = poseFactory.of(132, 136, 180);
 
     // --- Option 2b (tipped after option 2) ---
     private final Pose o2bp1 = poseFactory.of(96, 14, 180);

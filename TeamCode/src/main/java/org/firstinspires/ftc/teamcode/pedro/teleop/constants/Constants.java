@@ -29,8 +29,8 @@ public class Constants {
 
     // ---- Shooter (bang-bang) ----
     /** Below target - hyst → ON_POWER; above target + hyst → coast. */
-    public static double SHOOTER_TARGET_VELOCITY = 1675;
-    public static double SHOOTER_HYSTERESIS = 5;
+    public static double SHOOTER_TARGET_VELOCITY = 1635;
+    public static double SHOOTER_HYSTERESIS = 0;
     public static double SHOOTER_ON_POWER = 1.0;
     /** Extra ticks/s on target while feeding. */
     public static double SHOOTER_BURST_OFFSET = 40.0;
@@ -126,9 +126,11 @@ public class Constants {
      * Prefer BIOBUZZ hive-tag geometry pose (Fig 9-15 offsets from CELL opening)
      * over MegaTag2 botpose when upright alliance tags are visible.
      */
+    public static boolean USE_HIVE_TAG_GEOMETRY = true;
+    /** Alias used by {@code VisionOdometryFusion}. */
     public static boolean KF_USE_HIVE_TAG_GEOMETRY = true;
 
-    // ---- Pose Kalman (Limelight MegaTag2 + Pedro odometry) ----
+    // ---- Pose Kalman (Limelight + Pedro odometry) ----
     public static boolean POSE_FUSION_ENABLED = true;
     /** Initial / reset variance (in²). */
     public static double KF_P0 = 25.0;

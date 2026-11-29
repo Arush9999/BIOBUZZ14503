@@ -32,14 +32,14 @@ public class Red_Left_M1_2_Tip extends OpMode {
     private static final double PICKUP_SPEED = 0.5;
     private static final long PRELOAD_SPINUP_MS = 5000;
     private static final long PRELOAD_SHOT_MS = 1500;
-    private static final long SHOT_MS = 1500;
+    private static final long SHOT_MS = 2500;
     private static final long PRE_SHOT_WAIT_MS = 1000;
     private static final long INTAKE_WAIT_MS = 500;
     private static final long FLAP_WAIT_MS = 500;
     private static final long INTAKE_PATH_TIMEOUT_MS = 1000;
     private static final double TURRET_PRELOAD_POS = 0.225;
-    private static final double TURRET_PATH5_POS = 0.25;
-    private static final double TURRET_PATH9_POS = 0.25;
+    private static final double TURRET_PATH5_POS = 0.26;
+    private static final double TURRET_PATH9_POS = 0.26;
 
     private final Paths_Red_Left_M1_2_Tip paths = new Paths_Red_Left_M1_2_Tip();
     private Follower follower;
@@ -54,7 +54,7 @@ public class Red_Left_M1_2_Tip extends OpMode {
     @Override
     public void init() {
         Scheduler.reset();
-        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY = 1650;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY = 1635;
 
         follower = Constants.create(hardwareMap);
         follower.setPose(paths.startPose());

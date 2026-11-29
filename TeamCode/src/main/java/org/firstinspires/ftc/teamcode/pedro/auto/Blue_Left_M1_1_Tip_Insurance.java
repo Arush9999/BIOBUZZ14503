@@ -30,7 +30,7 @@ public class Blue_Left_M1_1_Tip_Insurance extends OpMode {
     private static final double SLOW_SPEED = 0.25;
     private static final long PRELOAD_SPINUP_MS = 5000;
     private static final long PRELOAD_SHOT_MS = 1500;
-    private static final long SHOT_MS = 1500;
+    private static final long SHOT_MS = 2500;
     private static final long PRE_SHOT_WAIT_MS = 1000;
     private static final long INTAKE_WAIT_MS = 500;
     private static final double TURRET_PRELOAD_POS = 0.225;
@@ -50,7 +50,7 @@ public class Blue_Left_M1_1_Tip_Insurance extends OpMode {
     @Override
     public void init() {
         Scheduler.reset();
-        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY = 1650;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY = 1635;
 
         follower = Constants.create(hardwareMap);
         follower.setPose(paths.startPose());

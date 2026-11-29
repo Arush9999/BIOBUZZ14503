@@ -17,7 +17,7 @@ public class Paths_Blue_Left_M1_2_Tip {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(90.5, 137.5, 0);
-    private final Pose point1 = poseFactory.of(90.5, 132, 0);
+    private final Pose point1 = poseFactory.of(90.5, 136, 0);
     private final Pose point2 = poseFactory.of(120, 137.5, 0);
     private final Pose point3 = poseFactory.of(134.5, 137.5, 0);
     private final Pose point4 = poseFactory.of(120, 112, 270);

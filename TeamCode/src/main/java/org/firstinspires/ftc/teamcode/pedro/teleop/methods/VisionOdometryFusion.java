@@ -124,7 +124,7 @@ public class VisionOdometryFusion {
 
         LimelightVision.PedroPose visionPose = null;
         lastUsedHiveGeometry = false;
-        if (Constants.KF_USE_HIVE_TAG_GEOMETRY) {
+        if (Constants.USE_HIVE_TAG_GEOMETRY || Constants.KF_USE_HIVE_TAG_GEOMETRY) {
             visionPose = vision.estimatePedroPoseFromHiveTags(headingDeg);
             lastUsedHiveGeometry = visionPose != null;
         }

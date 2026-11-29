@@ -18,7 +18,7 @@ import org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants;
  * After a tip, only the upright cell is scorable — use {@link #getUprightCell()}.
  * Call {@link #update()} once per loop before reading tags / aiming.
  *
- * Also exposes MegaTag2 field pose for Kalman fusion with PedroPathing odometry
+ * Also exposes MegaTag2 / hive-geometry field pose
  * ({@link #feedRobotOrientation}, {@link #getBotposePedroInches}).
  */
 public class LimelightVision {
@@ -340,11 +340,11 @@ public class LimelightVision {
     }
 
     /**
-     * Best available vision pose for Kalman: hive-tag geometry (with offsets)
+     * Best available vision pose: hive-tag geometry (with offsets)
      * when enabled and visible, else MegaTag2 botpose.
      */
     public PedroPose getVisionPosePedro(double pedroHeadingDeg) {
-        if (Constants.KF_USE_HIVE_TAG_GEOMETRY) {
+        if (Constants.USE_HIVE_TAG_GEOMETRY) {
             PedroPose hive = estimatePedroPoseFromHiveTags(pedroHeadingDeg);
             if (hive != null) {
                 return hive;
