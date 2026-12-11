@@ -36,8 +36,13 @@ public class Drivetrain {
     }
 
     public void drive(double forward, double strafe, double turn) {
+        drive(forward, strafe, turn, true);
+    }
+
+    /** @param scaleManualTurn false when {@code turn} is already a closed-loop power. */
+    public void drive(double forward, double strafe, double turn, boolean scaleManualTurn) {
         double x = strafe * Constants.STRAFE_MULTIPLIER;
-        double rx = turn * Constants.TURN_MULTIPLIER;
+        double rx = scaleManualTurn ? turn * Constants.TURN_MULTIPLIER : turn;
 
         double denominator = Math.max(Math.abs(forward) + Math.abs(x) + Math.abs(rx), 1);
         double frontLeftPower = (forward + x + rx) / denominator;

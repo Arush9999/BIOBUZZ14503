@@ -11,23 +11,17 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
-import org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants;
 
 /**
  * Limelight AprilTag helper for alliance hive cells (4 tags each).
  * After a tip, only the upright cell is scorable — use {@link #getUprightCell()}.
  * Call {@link #update()} once per loop before reading tags / aiming.
- *
- * Also exposes MegaTag2 / hive-geometry field pose
- * ({@link #feedRobotOrientation}, {@link #getBotposePedroInches}).
  */
 public class LimelightVision {
 
     private static final int PIPELINE = 0;
     private static final int POLL_RATE = 100;
     private static final long STALE_MS = 100;
-    private static final double TX_TOLERANCE = 1.0;
-    /** |roll| below this (deg) ⇒ tag reads right-side up (scorable cell). */
     private static final double UPRIGHT_ROLL_DEG = 90.0;
 
     private static final int[][] RED_CELLS = {
@@ -62,35 +56,12 @@ public class LimelightVision {
         limelight.pipelineSwitch(PIPELINE);
     }
 
-    /**
-     * Feed Pedro heading into MegaTag2. Pedro degrees → Limelight yaw via
-     * {@link Constants#LL_YAW_OFFSET_DEG} (Dashboard-tunable).
-     */
-    public void feedRobotOrientation(double pedroHeadingDeg) {
-        double llYaw = normalizeDeg(pedroHeadingDeg + Constants.LL_YAW_OFFSET_DEG);
-        limelight.updateRobotOrientation(llYaw);
-    }
-
     public void start() {
         limelight.start();
     }
 
     public void stop() {
         limelight.stop();
-    }
-
-    public void setAlliance(boolean redAlliance) {
-        this.redAlliance = redAlliance;
-        validFrame = false;
-        newFrame = false;
-        visibleTags[0] = 0;
-        visibleTags[1] = 0;
-        cellUpright[0] = 0;
-        cellUpright[1] = 0;
-    }
-
-    public boolean isRedAlliance() {
-        return redAlliance;
     }
 
     private int[][] cells() {
@@ -139,10 +110,7 @@ public class LimelightVision {
         cellUpright[1] = classifyUpright(1);
     }
 
-    /**
-     * Scorable (upright) cell for this alliance, or -1.
-     * After a tip the other cell becomes upright — no fixed side preference.
-     */
+    /** Scorable (upright) cell for this alliance, or -1. */
     public int getUprightCell() {
         if (!validFrame) {
             return -1;
@@ -161,15 +129,7 @@ public class LimelightVision {
         return -1;
     }
 
-    public boolean isCellUpright(int cell) {
-        return cell >= 0 && cell < 2 && cellUpright[cell] > 0;
-    }
-
-    /**
-     * Collect upright-cell tags as (slot 0..3, tx). Returns how many were written
-     * into the output arrays (max 4). Used by hive line-fit aim.
-     */
-    public int collectUprightTagTx(int cell, int[] outSlot, double[] outTx) {
+    private int collectUprightTagTx(int cell, int[] outSlot, double[] outTx) {
         if (!validFrame || cell < 0 || cell >= 2 || cellUpright[cell] <= 0) {
             return 0;
         }
@@ -196,18 +156,12 @@ public class LimelightVision {
         return n;
     }
 
-    /**
-     * Goal-center bearing (deg): inch-based cluster fit through visible tags
-     * ({@link TagGeometry}, manual Fig 9-15). Works with ≥2 tags even if one
-     * side is blocked. Falls back to a single tag's tx when only one is visible.
-     */
+    /** Goal-center bearing (deg) via {@link TagGeometry} cluster fit; single-tag fallback. */
     public double uprightGoalCenterTx(int cell) {
         int n = collectUprightTagTx(cell, fitSlots, fitTx);
         if (n == 0) {
             return Double.NaN;
         }
-        // Inch-based cluster fit (HiveTurretAim / manual Fig 9-15). Falls back
-        // to slot midpoint when only one tag is visible.
         if (n == 1) {
             return fitTx[0];
         }
@@ -218,200 +172,7 @@ public class LimelightVision {
         return center;
     }
 
-    /** Last deg/inch scale from {@link #uprightGoalCenterTx}, or NaN. */
-    public double getLastFitK() {
-        return lastFitK;
-    }
-
-    /**
-     * MegaTag2 robot pose converted into PedroPathing field inches
-     * (corner origin). Returns null when unavailable.
-     *
-     * Call {@link #feedRobotOrientation} before {@link #update} each loop.
-     * Prefer {@link #estimatePedroPoseFromHiveTags} for BIOBUZZ — MegaTag does
-     * not apply Fig 9-15 tag-to-opening offsets unless the Limelight fmap does.
-     */
-    public PedroPose getBotposePedroInches() {
-        if (!validFrame || result == null) {
-            return null;
-        }
-        Pose3D botpose = result.getBotpose_MT2();
-        if (botpose == null) {
-            botpose = result.getBotpose();
-        }
-        if (botpose == null || botpose.getPosition() == null) {
-            return null;
-        }
-
-        Position p = botpose.getPosition().toUnit(DistanceUnit.INCH);
-        double pedroX = p.x + Constants.LL_FIELD_ORIGIN_OFFSET_IN;
-        double pedroY = p.y + Constants.LL_FIELD_ORIGIN_OFFSET_IN;
-
-        double yawDeg = Double.NaN;
-        YawPitchRollAngles orientation = botpose.getOrientation();
-        if (orientation != null) {
-            // Undo the offset we fed into MegaTag2 so heading is Pedro-frame.
-            yawDeg = normalizeDeg(
-                    orientation.getYaw(AngleUnit.DEGREES) - Constants.LL_YAW_OFFSET_DEG);
-        }
-
-        int tagCount = 0;
-        if (result.getFiducialResults() != null) {
-            tagCount = result.getFiducialResults().size();
-        }
-        return new PedroPose(pedroX, pedroY, yawDeg, tagCount);
-    }
-
-    /**
-     * Robot Pedro XY from upright alliance hive tags, applying BIOBUZZ Fig 9-15
-     * offsets from each printed tag center to the CELL opening.
-     *
-     * For every visible upright-cell tag: known tag field XY (opening + lateral
-     * offset + face inset) minus the camera→tag vector (Limelight X=right,
-     * Z=forward) rotated by {@code pedroHeadingDeg}, minus camera mount offset.
-     */
-    public PedroPose estimatePedroPoseFromHiveTags(double pedroHeadingDeg) {
-        if (!validFrame || result == null) {
-            return null;
-        }
-        int cell = getUprightCell();
-        if (cell < 0) {
-            return null;
-        }
-
-        double headingRad = Math.toRadians(pedroHeadingDeg);
-        double cos = Math.cos(headingRad);
-        double sin = Math.sin(headingRad);
-
-        double sumX = 0;
-        double sumY = 0;
-        int n = 0;
-
-        int[] ids = cells()[cell];
-        for (int slot = 0; slot < ids.length; slot++) {
-            LLResultTypes.FiducialResult tag = findTag(ids[slot]);
-            if (tag == null) {
-                continue;
-            }
-            if (!tagLooksUpright(tag) && visibleTags[cell] >= 2) {
-                continue;
-            }
-
-            double[] tagXy = TagGeometry.tagFieldXy(ids[slot], redAlliance);
-            if (tagXy == null) {
-                continue;
-            }
-
-            Pose3D camPose = tag.getTargetPoseCameraSpace();
-            if (camPose == null || camPose.getPosition() == null) {
-                continue;
-            }
-            Position p = camPose.getPosition().toUnit(DistanceUnit.INCH);
-            // Limelight camera frame: +X right, +Y down, +Z along optical axis.
-            double forward = p.z;
-            double right = p.x;
-            if (forward < 2.0) {
-                continue;
-            }
-
-            // cam→tag in field frame (Pedro θ CCW from +X).
-            double camToTagX = forward * cos + right * sin;
-            double camToTagY = forward * sin - right * cos;
-
-            // Camera origin in field = tag − cam→tag.
-            double camFieldX = tagXy[0] - camToTagX;
-            double camFieldY = tagXy[1] - camToTagY;
-
-            // Robot center = camera − R(θ)·cameraMount(forward, right).
-            double mountFwd = Constants.LL_CAMERA_FORWARD_IN;
-            double mountRight = Constants.LL_CAMERA_RIGHT_IN;
-            double robotX = camFieldX - (mountFwd * cos + mountRight * sin);
-            double robotY = camFieldY - (mountFwd * sin - mountRight * cos);
-
-            sumX += robotX;
-            sumY += robotY;
-            n++;
-        }
-
-        if (n == 0) {
-            return null;
-        }
-        return new PedroPose(sumX / n, sumY / n, pedroHeadingDeg, n);
-    }
-
-    /**
-     * Best available vision pose: hive-tag geometry (with offsets)
-     * when enabled and visible, else MegaTag2 botpose.
-     */
-    public PedroPose getVisionPosePedro(double pedroHeadingDeg) {
-        if (Constants.USE_HIVE_TAG_GEOMETRY) {
-            PedroPose hive = estimatePedroPoseFromHiveTags(pedroHeadingDeg);
-            if (hive != null) {
-                return hive;
-            }
-        }
-        return getBotposePedroInches();
-    }
-
-    /** Average camera-space range (inches) across all visible fiducials, or NaN. */
-    public double averageTagRangeInches() {
-        if (!validFrame || result == null || result.getFiducialResults() == null) {
-            return Double.NaN;
-        }
-        double sum = 0;
-        int n = 0;
-        for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
-            Pose3D pose = tag.getTargetPoseCameraSpace();
-            if (pose == null || pose.getPosition() == null) {
-                continue;
-            }
-            Position p = pose.getPosition().toUnit(DistanceUnit.INCH);
-            double inches = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
-            if (inches > 2.0) {
-                sum += inches;
-                n++;
-            }
-        }
-        return n == 0 ? Double.NaN : sum / n;
-    }
-
-    public LLResult getResult() {
-        return result;
-    }
-
-    /** Field pose in Pedro inches (corner origin). */
-    public static final class PedroPose {
-        public final double x;
-        public final double y;
-        public final double headingDeg;
-        public final int tagCount;
-
-        public PedroPose(double x, double y, double headingDeg, int tagCount) {
-            this.x = x;
-            this.y = y;
-            this.headingDeg = headingDeg;
-            this.tagCount = tagCount;
-        }
-    }
-
-    private static double normalizeDeg(double deg) {
-        while (deg > 180.0) {
-            deg -= 360.0;
-        }
-        while (deg < -180.0) {
-            deg += 360.0;
-        }
-        return deg;
-    }
-
-    public double averageUprightTx(int cell) {
-        return uprightGoalCenterTx(cell);
-    }
-
-    /**
-     * Average camera-space range (inches) to visible upright-cell tags, or NaN.
-     * Used to scale aim deadband with distance.
-     */
+    /** Average camera-space range (inches) to visible upright-cell tags, or NaN. */
     public double uprightRangeInches(int cell) {
         if (!validFrame || cell < 0 || cell >= 2 || cellUpright[cell] <= 0) {
             return Double.NaN;
@@ -438,20 +199,13 @@ public class LimelightVision {
         return n == 0 ? Double.NaN : sum / n;
     }
 
-    /**
-     * Classify cell orientation without a reference pose:
-     * tag IDs increase left→right when upright; decrease when upside-down.
-     * Falls back to pose roll when only one tag is visible.
-     *
-     * @return +1 upright, -1 upside-down, 0 unknown
-     */
+    /** @return +1 upright, -1 upside-down, 0 unknown */
     private int classifyUpright(int cell) {
         if (visibleTags[cell] <= 0) {
             return 0;
         }
 
         int[] ids = cells()[cell];
-        // Collect (id, tx) for visible tags.
         int count = 0;
         int[] seenIds = new int[4];
         double[] seenTx = new double[4];
@@ -469,7 +223,6 @@ public class LimelightVision {
         }
 
         if (count >= 2) {
-            // Sort by tx ascending (left → right in image; Limelight +tx = right).
             for (int i = 0; i < count - 1; i++) {
                 for (int j = i + 1; j < count; j++) {
                     if (seenTx[j] < seenTx[i]) {
@@ -499,7 +252,6 @@ public class LimelightVision {
             }
         }
 
-        // Single tag (or tied order): use camera-space roll if available.
         LLResultTypes.FiducialResult any = findTag(seenIds[0]);
         if (any != null && tagLooksUpright(any)) {
             return 1;
@@ -544,21 +296,6 @@ public class LimelightVision {
         return null;
     }
 
-    public double readTx(int tagID) {
-        LLResultTypes.FiducialResult tag = findTag(tagID);
-        return tag == null ? Double.NaN : tag.getTargetXDegrees();
-    }
-
-    public double readTy(int tagID) {
-        LLResultTypes.FiducialResult tag = findTag(tagID);
-        return tag == null ? Double.NaN : tag.getTargetYDegrees();
-    }
-
-    public double readTa(int tagID) {
-        LLResultTypes.FiducialResult tag = findTag(tagID);
-        return tag == null ? Double.NaN : tag.getTargetArea();
-    }
-
     public boolean hasValidFrame() {
         return validFrame;
     }
@@ -567,21 +304,7 @@ public class LimelightVision {
         return newFrame;
     }
 
-    public double getFrameTimestamp() {
-        return validFrame ? lastTimestamp : Double.NaN;
-    }
-
-    public long getStalenessMs() {
-        if (!validFrame || result == null) {
-            return Long.MAX_VALUE;
-        }
-        return result.getStaleness();
-    }
-
-    /**
-     * True if this frame was (approximately) captured at or after {@code wallTimeMs}.
-     * Uses {@code now - staleness} so buffered frames from during a turret move are rejected.
-     */
+    /** True if this frame was captured at/after {@code wallTimeMs} (rejects buffered frames). */
     public boolean isFrameCapturedAfter(long wallTimeMs) {
         if (!validFrame || result == null) {
             return false;
@@ -590,45 +313,11 @@ public class LimelightVision {
         return captureApproxMs >= wallTimeMs;
     }
 
-    /**
-     * How old the current frame is (ms): staleness + capture + targeting latency.
-     * Used to look up turret/odometry state at capture time for hybrid aim.
-     */
-    public long getFrameAgeMs() {
-        if (!validFrame || result == null) {
-            return Long.MAX_VALUE;
-        }
-        return result.getStaleness()
-                + Math.round(result.getCaptureLatency())
-                + Math.round(result.getTargetingLatency());
-    }
-
-    /** Approximate wall-clock capture time for the current frame. */
-    public long getCaptureWallTimeMs() {
-        if (!validFrame || result == null) {
-            return 0L;
-        }
-        return System.currentTimeMillis() - getFrameAgeMs();
-    }
-
-    public boolean hasAllianceTags() {
-        return validFrame && (visibleTags[0] > 0 || visibleTags[1] > 0);
-    }
-
     public int getVisibleTagCount(int cell) {
         if (cell < 0 || cell >= 2) {
             return 0;
         }
         return visibleTags[cell];
-    }
-
-    public boolean isCellFullyVisible(int cell) {
-        return getVisibleTagCount(cell) == 4;
-    }
-
-    public boolean onTarget(int tagID) {
-        double tx = readTx(tagID);
-        return Double.isFinite(tx) && Math.abs(tx) <= TX_TOLERANCE;
     }
 
     public void addTelemetry(Telemetry telemetry) {

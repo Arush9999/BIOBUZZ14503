@@ -11,50 +11,51 @@ import com.pedropathing.paths.Path;
 import org.firstinspires.ftc.teamcode.pedro.misc.Constants;
 
 /**
- * Paths from Red_Left_M1_Dynamic*.pp.json
- * (Dynamic + option1 / option2 / option2a / option2b).
+ * Blue mirror of Paths_Red_Left_Dynamic
+ * (Setup / A / B_Setup / B1 / B2).
+ * x' = 144 - x, y' = 144 - y, heading' = (heading + 180) % 360.
  */
-public class Paths_Red_Left_M1_Dynamic {
+public class Paths_Blue_Left_Dynamic {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    // --- Dynamic ---
-    private final Pose start = poseFactory.of(53.5, 6.5, 180);
-    private final Pose d1 = poseFactory.of(53.5, 8, 180);
-    private final Pose d2 = poseFactory.of(24, 6.5, 180);
-    private final Pose d3 = poseFactory.of(9.5, 6.5, 180);
-    private final Pose d4 = poseFactory.of(36, 8, 180);
-    private final Pose d2Control = poseFactory.of(53.5, 6.5, 0);
-    private final Pose d4Control = poseFactory.of(9.5, 8, 0);
+    // --- Setup ---
+    private final Pose start = poseFactory.of(90.5, 137.5, 0);
+    private final Pose d1 = poseFactory.of(90.5, 136, 0);
+    private final Pose d2 = poseFactory.of(120, 137.5, 0);
+    private final Pose d3 = poseFactory.of(134.5, 137.5, 0);
+    private final Pose d4 = poseFactory.of(108, 136, 0);
+    private final Pose d2Control = poseFactory.of(90.5, 137.5, 180);
+    private final Pose d4Control = poseFactory.of(134.5, 136, 180);
 
-    // --- Option 1 (tipped) ---
-    private final Pose o1p1 = poseFactory.of(48, 130, 0);
-    private final Pose o1p2 = poseFactory.of(48, 120, 90);
-    private final Pose o1p3 = poseFactory.of(48, 127, 90);
-    private final Pose o1p4 = poseFactory.of(48, 120, 90);
-    private final Pose o1p5 = poseFactory.of(48, 130, 0);
-    private final Pose o1p6 = poseFactory.of(12, 96, 0);
-    private final Pose o1p1Control = poseFactory.of(16, 72, 0);
-    private final Pose o1p6Control = poseFactory.of(12, 130, 0);
+    // --- A (tipped) ---
+    private final Pose o1p1 = poseFactory.of(96, 14, 180);
+    private final Pose o1p2 = poseFactory.of(96, 24, 270);
+    private final Pose o1p3 = poseFactory.of(96, 17, 270);
+    private final Pose o1p4 = poseFactory.of(96, 24, 270);
+    private final Pose o1p5 = poseFactory.of(96, 14, 180);
+    private final Pose o1p6 = poseFactory.of(132, 48, 180);
+    private final Pose o1p1Control = poseFactory.of(128, 72, 180);
+    private final Pose o1p6Control = poseFactory.of(132, 14, 180);
 
-    // --- Option 2 (not tipped) ---
-    private final Pose o2p1 = poseFactory.of(53.5, 8, 180);
-    private final Pose o2p2 = poseFactory.of(17, 48, 180);
-    private final Pose o2p3 = poseFactory.of(36, 8, 180);
-    private final Pose o2p2Control1 = poseFactory.of(36, 12, 0);
-    private final Pose o2p2Control2 = poseFactory.of(36, 48, 0);
-    private final Pose o2p3Control = poseFactory.of(36, 48, 0);
+    // --- B_Setup (not tipped) ---
+    private final Pose o2p1 = poseFactory.of(90.5, 136, 0);
+    private final Pose o2p2 = poseFactory.of(131, 96, 0);
+    private final Pose o2p3 = poseFactory.of(108, 136, 0);
+    private final Pose o2p2Control1 = poseFactory.of(108, 132, 180);
+    private final Pose o2p2Control2 = poseFactory.of(108, 96, 180);
+    private final Pose o2p3Control = poseFactory.of(108, 96, 180);
 
-    // --- Option 2a (still not tipped) ---
-    private final Pose o2ap1 = poseFactory.of(53.5, 8, 180);
-    private final Pose o2ap2 = poseFactory.of(12, 96, 180);
-    private final Pose o2ap2Control = poseFactory.of(12, 8, 0);
+    // --- B2 (still not tipped) ---
+    private final Pose o2ap1 = poseFactory.of(90.5, 136, 0);
+    private final Pose o2ap2 = poseFactory.of(132, 48, 0);
+    private final Pose o2ap2Control = poseFactory.of(132, 136, 180);
 
-    // --- Option 2b (tipped after option 2) ---
-    private final Pose o2bp1 = poseFactory.of(48, 130, 0);
-    private final Pose o2bp2 = poseFactory.of(12, 96, 0);
-    private final Pose o2bp1Control = poseFactory.of(16, 72, 0);
-    private final Pose o2bp2Control = poseFactory.of(12, 130, 0);
+    // --- B1 (tipped after B_Setup) ---
+    private final Pose o2bp1 = poseFactory.of(96, 14, 180);
+    private final Pose o2bp2 = poseFactory.of(132, 48, 180);
+    private final Pose o2bp1Control = poseFactory.of(128, 72, 180);
+    private final Pose o2bp2Control = poseFactory.of(132, 14, 180);
 
     public Pose startPose() {
         return start;

@@ -2,8 +2,8 @@ package org.firstinspires.ftc.teamcode.pedro.teleop;
 
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-@TeleOp(name = "Kalman Filter TeleOp Red", group = "Pose KF")
-public class KalmanFilter_TeleOp_Red extends KalmanFilter_TeleOp {
+@TeleOp(name = "Limelight AutoAim TeleOp Red", group = "BIOBUZZ")
+public class LimelightAutoAim_TeleOp_Red extends LimelightAutoAim_TeleOp {
 
     @Override
     protected boolean isRedAlliance() {

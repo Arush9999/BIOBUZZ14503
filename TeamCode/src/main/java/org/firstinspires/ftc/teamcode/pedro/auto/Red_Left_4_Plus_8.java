@@ -24,24 +24,26 @@ import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Shooter;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Transfer;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Turret;
 
-@Autonomous(name = "Red_Left_M1_2_Tip", group = "Auto")
-public class Red_Left_M1_2_Tip extends OpMode {
+@Autonomous(name = "Red_Left_4_Plus_8", group = "Auto")
+public class Red_Left_4_Plus_8 extends OpMode {
 
     private static final double PATH_SPEED = 1;
     private static final double SLOW_SPEED = 0.25;
     private static final double PICKUP_SPEED = 0.5;
-    private static final long PRELOAD_SPINUP_MS = 5000;
+    private static final long PRELOAD_SPINUP_MS = 3500;
     private static final long PRELOAD_SHOT_MS = 1500;
-    private static final long SHOT_MS = 2500;
+    private static final long SHOT_MS = 1500;
     private static final long PRE_SHOT_WAIT_MS = 1000;
-    private static final long INTAKE_WAIT_MS = 500;
-    private static final long FLAP_WAIT_MS = 500;
+    private static final long INTAKE_WAIT_MS = 100;
+    private static final long FLAP_WAIT_MS = 100;
     private static final long INTAKE_PATH_TIMEOUT_MS = 1000;
-    private static final double TURRET_PRELOAD_POS = 0.225;
+    private static final double TURRET_PRELOAD_POS = 0.22;
     private static final double TURRET_PATH5_POS = 0.26;
     private static final double TURRET_PATH9_POS = 0.26;
+    private static final double NEAR_SHOT_VELOCITY = 1635;
+    private static final double FAR_SHOT_VELOCITY = 1620;
 
-    private final Paths_Red_Left_M1_2_Tip paths = new Paths_Red_Left_M1_2_Tip();
+    private final Paths_Red_Left_4_Plus_8 paths = new Paths_Red_Left_4_Plus_8();
     private Follower follower;
     private Intake intake;
     private Transfer transfer;
@@ -66,7 +68,7 @@ public class Red_Left_M1_2_Tip extends OpMode {
         turret.setPosition(TURRET_PRELOAD_POS);
         flowerFlap = new FlowerFlap(hardwareMap);
 
-        telemetry.addLine("Red_Left_M1_2_Tip");
+        telemetry.addLine("Red_Left_4_Plus_8");
         telemetry.addData("Target vel", "%.0f", SHOOTER_TARGET_VELOCITY);
         telemetry.update();
     }
@@ -78,14 +80,17 @@ public class Red_Left_M1_2_Tip extends OpMode {
                 follow(follower, paths.path1()),
                 preloadShot(),
 
+                // Tip intake
                 follow(follower, paths.path2().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
                 follow(follower, paths.path3().with(Constants.foresightConfig.maxPathSpeed.at(SLOW_SPEED))),
                 waitMs(INTAKE_WAIT_MS),
 
                 follow(follower, paths.path4().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
+                instant(() -> { turret.setPosition(TURRET_PATH5_POS); shooter.setTargetVelocity(FAR_SHOT_VELOCITY); }),
                 follow(follower, paths.path5().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                shotAfterPath(TURRET_PATH5_POS),
+                shotAfterPath(TURRET_PATH5_POS, FAR_SHOT_VELOCITY),
 
+                // Gate pickup
                 flowerFlap.downCommand(),
                 waitMs(FLAP_WAIT_MS),
                 follow(follower, paths.path6().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
@@ -94,8 +99,9 @@ public class Red_Left_M1_2_Tip extends OpMode {
                         INTAKE_PATH_TIMEOUT_MS),
                 waitMs(INTAKE_WAIT_MS),
                 follow(follower, paths.path8().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
+                instant(() -> { turret.setPosition(TURRET_PATH9_POS); shooter.setTargetVelocity(FAR_SHOT_VELOCITY); }),
                 follow(follower, paths.path9().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                shotAfterPath(TURRET_PATH9_POS),
+                shotAfterPath(TURRET_PATH9_POS, FAR_SHOT_VELOCITY),
 
                 flowerFlap.upCommand(),
                 waitMs(FLAP_WAIT_MS),
@@ -155,23 +161,23 @@ public class Red_Left_M1_2_Tip extends OpMode {
     private Command preloadShot() {
         return sequential(
                 instant(() -> {
-                    intakePower = 0;
-                    transferPower = 0;
+                    intakePower = INTAKE_POWER;
+                    transferPower = -TRANSFER_REVERSE_POWER;
                     turret.setPosition(TURRET_PRELOAD_POS);
                     shooter.setTargetVelocity(SHOOTER_TARGET_VELOCITY);
                     shooter.setRunning(true);
                     shooter.update();
                 }),
                 waitMs(PRELOAD_SPINUP_MS),
-                instant(() -> intakePower = INTAKE_POWER),
                 instant(this::transferForward),
                 waitMs(PRELOAD_SHOT_MS),
                 instant(this::transferReverse)
         );
     }
 
-    private Command shotAfterPath(double turretPos) {
+    private Command shotAfterPath(double turretPos, double velocity) {
         return sequential(
+                instant(() -> shooter.setTargetVelocity(velocity)),
                 waitMs(PRE_SHOT_WAIT_MS),
                 instant(() -> turret.setPosition(turretPos)),
                 transferOnWait(SHOT_MS)

@@ -10,9 +10,9 @@ import com.pedropathing.paths.Path;
 
 import org.firstinspires.ftc.teamcode.pedro.misc.Constants;
 
-/** Blue mirror of Paths_Red_Left_M1_2_Tip.
+/** Blue mirror of Paths_Red_Left_4_Plus_8.
  * x' = 144 - x, y' = 144 - y, heading' = (heading + 180) % 360. */
-public class Paths_Blue_Left_M1_2_Tip {
+public class Paths_Blue_Left_4_Plus_8 {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
@@ -21,16 +21,16 @@ public class Paths_Blue_Left_M1_2_Tip {
     private final Pose point2 = poseFactory.of(120, 137.5, 0);
     private final Pose point3 = poseFactory.of(134.5, 137.5, 0);
     private final Pose point4 = poseFactory.of(120, 112, 270);
-    private final Pose point5 = poseFactory.of(96, 14, 180);
-    private final Pose point6 = poseFactory.of(96, 24, 270);
+    private final Pose point5 = poseFactory.of(96, 16, 180);
+    private final Pose point6 = poseFactory.of(96, 29, 270);
     private final Pose point7 = poseFactory.of(96, 17, 270);
-    private final Pose point8 = poseFactory.of(96, 24, 270);
-    private final Pose point9 = poseFactory.of(96, 14, 180);
+    private final Pose point8 = poseFactory.of(96, 29, 270);
+    private final Pose point9 = poseFactory.of(96, 16, 180);
     private final Pose point10 = poseFactory.of(132, 48, 180);
     private final Pose point2Control = poseFactory.of(90.5, 137.5, 180);
     private final Pose point4Control = poseFactory.of(120, 132, 180);
-    private final Pose point5Control = poseFactory.of(120, 14, 180);
-    private final Pose point10Control = poseFactory.of(132, 14, 180);
+    private final Pose point5Control = poseFactory.of(120, 16, 180);
+    private final Pose point10Control = poseFactory.of(132, 16, 180);
 
     public Pose startPose() {
         return start;

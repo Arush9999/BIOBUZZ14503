@@ -24,24 +24,24 @@ import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Shooter;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Transfer;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Turret;
 
-@Autonomous(name = "Blue_Left_M1_2_Tip", group = "Auto")
-public class Blue_Left_M1_2_Tip extends OpMode {
+@Autonomous(name = "Blue_Right_Colab", group = "Auto")
+public class Blue_Right_Colab extends OpMode {
 
     private static final double PATH_SPEED = 1;
-    private static final double SLOW_SPEED = 0.25;
     private static final double PICKUP_SPEED = 0.5;
-    private static final long PRELOAD_SPINUP_MS = 5000;
+    private static final long PRELOAD_SPINUP_MS = 3500;
     private static final long PRELOAD_SHOT_MS = 1500;
-    private static final long SHOT_MS = 2500;
+    private static final long SHOT_MS = 1500;
     private static final long PRE_SHOT_WAIT_MS = 1000;
-    private static final long INTAKE_WAIT_MS = 500;
-    private static final long FLAP_WAIT_MS = 500;
+    private static final long INTAKE_WAIT_MS = 100;
+    private static final long FLAP_WAIT_MS = 100;
     private static final long INTAKE_PATH_TIMEOUT_MS = 1000;
-    private static final double TURRET_PRELOAD_POS = 0.225;
-    private static final double TURRET_PATH5_POS = 0.26;
-    private static final double TURRET_PATH9_POS = 0.26;
+    private static final double TURRET_PRELOAD_POS = 0.45;
+    private static final double TURRET_SHOT_POS = 1.0 - 0.26;
+    private static final double PRELOAD_SHOT_VELOCITY = 1635;
+    private static final double CYCLE_SHOT_VELOCITY = 1620;
 
-    private final Paths_Blue_Left_M1_2_Tip paths = new Paths_Blue_Left_M1_2_Tip();
+    private final Paths_Blue_Right_Colab paths = new Paths_Blue_Right_Colab();
     private Follower follower;
     private Intake intake;
     private Transfer transfer;
@@ -54,7 +54,7 @@ public class Blue_Left_M1_2_Tip extends OpMode {
     @Override
     public void init() {
         Scheduler.reset();
-        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY = 1635;
+        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY = PRELOAD_SHOT_VELOCITY;
 
         follower = Constants.create(hardwareMap);
         follower.setPose(paths.startPose());
@@ -66,7 +66,7 @@ public class Blue_Left_M1_2_Tip extends OpMode {
         turret.setPosition(TURRET_PRELOAD_POS);
         flowerFlap = new FlowerFlap(hardwareMap);
 
-        telemetry.addLine("Blue_Left_M1_2_Tip");
+        telemetry.addLine("Blue_Right_Colab");
         telemetry.addData("Target vel", "%.0f", SHOOTER_TARGET_VELOCITY);
         telemetry.update();
     }
@@ -75,31 +75,37 @@ public class Blue_Left_M1_2_Tip extends OpMode {
     public void start() {
         schedule(sequential(
                 shooter.spinUpCommand(SHOOTER_TARGET_VELOCITY),
-                follow(follower, paths.path1()),
+                // Preload shot facing 90 deg at start
                 preloadShot(),
 
-                follow(follower, paths.path2().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                follow(follower, paths.path3().with(Constants.foresightConfig.maxPathSpeed.at(SLOW_SPEED))),
-                waitMs(INTAKE_WAIT_MS),
+                follow(follower, paths.path1().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
 
-                follow(follower, paths.path4().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                follow(follower, paths.path5().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                shotAfterPath(TURRET_PATH5_POS),
-
+                // Flap down after path 1, before path 2
                 flowerFlap.downCommand(),
                 waitMs(FLAP_WAIT_MS),
-                follow(follower, paths.path6().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
+
+                // Intake balls on / after path 2
                 followWithTimeout(
-                        paths.path7().with(Constants.foresightConfig.maxPathSpeed.at(PICKUP_SPEED)),
+                        paths.path2().with(Constants.foresightConfig.maxPathSpeed.at(PICKUP_SPEED)),
                         INTAKE_PATH_TIMEOUT_MS),
                 waitMs(INTAKE_WAIT_MS),
-                follow(follower, paths.path8().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                follow(follower, paths.path9().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                shotAfterPath(TURRET_PATH9_POS),
 
+                follow(follower, paths.path3().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
+
+                // Flap up after path 3
                 flowerFlap.upCommand(),
                 waitMs(FLAP_WAIT_MS),
-                follow(follower, paths.path10().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED)))
+
+                instant(() -> {
+                    turret.setPosition(TURRET_SHOT_POS);
+                    shooter.setTargetVelocity(CYCLE_SHOT_VELOCITY);
+                }),
+                follow(follower, paths.path4().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
+                // Shoot after path 4
+                shotAfterPath(TURRET_SHOT_POS, CYCLE_SHOT_VELOCITY),
+
+                // Path 5 park
+                follow(follower, paths.path5().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED)))
         ));
     }
 
@@ -119,8 +125,6 @@ public class Blue_Left_M1_2_Tip extends OpMode {
         telemetry.addData("Shooter", shooter.isRunning() ? "ON" : "OFF");
         telemetry.addData("targetVelocity", shooter.getTargetVelocity());
         telemetry.addData("actualVelocity", shooter.getShooter().getVelocity());
-        telemetry.addData("Bang", shooter.isBangOn() ? "FULL" : "COAST");
-        telemetry.addData("Power", "%.2f", shooter.getLastPower());
         telemetry.addData("Flower flap", flowerFlap.getPosition());
         telemetry.update();
     }
@@ -132,10 +136,6 @@ public class Blue_Left_M1_2_Tip extends OpMode {
         shooter.stop();
     }
 
-    /**
-     * Follows until parametric end or timeout. Stops the follower at the current pose on timeout
-     * so the next path can start from where we are (Ivy race alone does not stop Pedro).
-     */
     private Command followWithTimeout(Path path, long timeoutMs) {
         final long[] startNs = new long[1];
         return Command.build()
@@ -155,23 +155,23 @@ public class Blue_Left_M1_2_Tip extends OpMode {
     private Command preloadShot() {
         return sequential(
                 instant(() -> {
-                    intakePower = 0;
-                    transferPower = 0;
+                    intakePower = INTAKE_POWER;
+                    transferPower = -TRANSFER_REVERSE_POWER;
                     turret.setPosition(TURRET_PRELOAD_POS);
                     shooter.setTargetVelocity(SHOOTER_TARGET_VELOCITY);
                     shooter.setRunning(true);
                     shooter.update();
                 }),
                 waitMs(PRELOAD_SPINUP_MS),
-                instant(() -> intakePower = INTAKE_POWER),
                 instant(this::transferForward),
                 waitMs(PRELOAD_SHOT_MS),
                 instant(this::transferReverse)
         );
     }
 
-    private Command shotAfterPath(double turretPos) {
+    private Command shotAfterPath(double turretPos, double velocity) {
         return sequential(
+                instant(() -> shooter.setTargetVelocity(velocity)),
                 waitMs(PRE_SHOT_WAIT_MS),
                 instant(() -> turret.setPosition(turretPos)),
                 transferOnWait(SHOT_MS)

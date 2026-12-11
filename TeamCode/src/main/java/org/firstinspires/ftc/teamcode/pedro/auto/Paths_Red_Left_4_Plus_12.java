@@ -10,8 +10,8 @@ import com.pedropathing.paths.Path;
 
 import org.firstinspires.ftc.teamcode.pedro.misc.Constants;
 
-/** Paths from Red_Left_M1_2_Tip.pp.json */
-public class Paths_Red_Left_M1_2_Tip {
+/** Paths from Red_Left_4_Plus_12.pp.json */
+public class Paths_Red_Left_4_Plus_12 {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
@@ -20,16 +20,22 @@ public class Paths_Red_Left_M1_2_Tip {
     private final Pose point2 = poseFactory.of(24, 6.5, 180);
     private final Pose point3 = poseFactory.of(9.5, 6.5, 180);
     private final Pose point4 = poseFactory.of(24, 32, 90);
-    private final Pose point5 = poseFactory.of(48, 130, 0);
-    private final Pose point6 = poseFactory.of(48, 120, 90);
+    private final Pose point5 = poseFactory.of(48, 128, 0);
+    private final Pose point6 = poseFactory.of(48, 115, 90);
     private final Pose point7 = poseFactory.of(48, 127, 90);
-    private final Pose point8 = poseFactory.of(48, 120, 90);
-    private final Pose point9 = poseFactory.of(48, 130, 0);
-    private final Pose point10 = poseFactory.of(12, 96, 0);
+    private final Pose point8 = poseFactory.of(48, 115, 90);
+    private final Pose point9 = poseFactory.of(48, 128, 0);
+    private final Pose point10 = poseFactory.of(24, 48, 180);
+    private final Pose point11 = poseFactory.of(13, 48, 180);
+    private final Pose point12 = poseFactory.of(24, 48, 180);
+    private final Pose point13 = poseFactory.of(48, 128, 0);
+    private final Pose point14 = poseFactory.of(12, 96, 0);
     private final Pose point2Control = poseFactory.of(53.5, 6.5, 0);
     private final Pose point4Control = poseFactory.of(24, 12, 0);
-    private final Pose point5Control = poseFactory.of(24, 130, 0);
-    private final Pose point10Control = poseFactory.of(12, 130, 0);
+    private final Pose point5Control = poseFactory.of(24, 128, 0);
+    private final Pose point10Control = poseFactory.of(24, 128, 0);
+    private final Pose point13Control = poseFactory.of(24, 128, 0);
+    private final Pose point14Control = poseFactory.of(12, 128, 0);
 
     public Pose startPose() {
         return start;
@@ -73,12 +79,29 @@ public class Paths_Red_Left_M1_2_Tip {
     }
 
     public Path path10() {
-        return curve(point9, point10Control, point10).reverseTangent();
+        return curve(point9, point10Control, point10).linear(point9, point10);
+    }
+
+    public Path path11() {
+        return line(point10, point11).tangent();
+    }
+
+    public Path path12() {
+        return line(point11, point12).reverseTangent();
+    }
+
+    public Path path13() {
+        return curve(point12, point13Control, point13).linear(point12, point13);
+    }
+
+    public Path path14() {
+        return curve(point13, point14Control, point14).reverseTangent();
     }
 
     public Path route() {
         return path(
                 path1(), path2(), path3(), path4(), path5(),
-                path6(), path7(), path8(), path9(), path10());
+                path6(), path7(), path8(), path9(), path10(),
+                path11(), path12(), path13(), path14());
     }
 }
