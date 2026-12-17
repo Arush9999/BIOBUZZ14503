@@ -1,9 +1,6 @@
 package org.firstinspires.ftc.teamcode.pedro.teleop.methods;
 
-import static com.pedropathing.ivy.commands.Commands.instant;
-
 import com.pedropathing.follower.Follower;
-import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -11,12 +8,7 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants;
 
-/**
- * Dual positional (non-continuous) turret servos — both get the same position.
- * Number-line motion only (never wraps 0↔1): low→high = CCW, high→low = CW.
- *
- * Aim: atan2(goal − predictedPose) − heading → normalize → offsets → servo pos → slew.
- */
+/** Dual positional turret servos (same command; no wrap through rear). */
 public class Turret {
 
     private final Servo turretL;
@@ -25,7 +17,6 @@ public class Turret {
     private double position = Constants.TURRET_CENTER;
     private double aimDegrees = 0.0;
     private boolean aimLimited = false;
-    /** Manual trim (servo units) on top of auto-aim / forward hold. */
     private double trimPos = 0.0;
 
     public Turret(HardwareMap hardwareMap) {
@@ -52,7 +43,6 @@ public class Turret {
         setAngle(0.0);
     }
 
-    /** Face robot-forward ({@link Constants#TURRET_CENTER}) plus current trim. */
     public void holdForward() {
         setPosition(Constants.TURRET_CENTER + trimPos);
     }
@@ -61,7 +51,6 @@ public class Turret {
         setPosition(position + delta);
     }
 
-    /** Minor correction while auto-aim / forward-hold stays on. */
     public void nudgeTrim(double delta) {
         trimPos += delta;
         double maxTrim = Constants.TURRET_MAX - Constants.TURRET_MIN;
@@ -88,19 +77,10 @@ public class Turret {
         return aimDegrees;
     }
 
-    /** Map robot-relative turret angle (deg) onto the positional servo range. */
-    public static double angleToPosition(double angleDeg) {
-        return angleToServo(normalizeAngle(angleDeg));
-    }
-
     public void update(Follower follower) {
         aimAt(follower, Constants.GOAL_X, Constants.GOAL_Y);
     }
 
-    /**
-     * Servo position that points at the goal from the current Pinpoint pose
-     * (no trim, no slew). Used by hybrid aim every loop.
-     */
     public double odometryTargetPosition(Follower follower) {
         return odometryTargetPosition(follower, Constants.GOAL_X, Constants.GOAL_Y);
     }
@@ -129,7 +109,6 @@ public class Turret {
         return angleToServo(normalizeAngle(turretTarget));
     }
 
-    /** Slew toward a servo target without wrapping through the rear. */
     public void slewTo(double targetPos) {
         aimLimited = targetPos <= Constants.TURRET_MIN || targetPos >= Constants.TURRET_MAX;
         slewPositionTo(targetPos);
@@ -140,19 +119,6 @@ public class Turret {
         slewTo(targetPos);
     }
 
-    public Command centerCommand() {
-        return instant(this::center);
-    }
-
-    public Command setPositionCommand(double requested) {
-        return instant(() -> setPosition(requested));
-    }
-
-    public Command setAngleCommand(double angleDeg) {
-        return instant(() -> setAngle(angleDeg));
-    }
-
-    /** Slew along the servo number line only — never wraps through the rear. */
     private void slewPositionTo(double targetPos) {
         targetPos = Range.clip(targetPos, Constants.TURRET_MIN, Constants.TURRET_MAX);
         double delta = targetPos - position;
@@ -160,18 +126,12 @@ public class Turret {
         setPosition(position + delta);
     }
 
-    /** Servo pos falls as angle rises; clamped to the 0..1 command range. */
     private static double angleToServo(double angle) {
         double raw = Constants.TURRET_POS_AT_MIN_ANGLE
                 - (angle - Constants.TURRET_MIN_ANGLE) * Constants.TURRET_DEGREE_TO_SERVO;
         return Math.min(
                 Constants.TURRET_POS_AT_MIN_ANGLE,
                 Math.max(Constants.TURRET_POS_AT_MAX_ANGLE, raw));
-    }
-
-    /** Turret angle (deg, robot-relative, 0 = straight forward) for a servo position. */
-    public static double positionToAngleDeg(double pos) {
-        return positionToAngle(pos);
     }
 
     private static double positionToAngle(double pos) {
