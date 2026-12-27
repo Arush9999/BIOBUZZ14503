@@ -12,7 +12,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.pedro.misc.Constants;
-import org.firstinspires.ftc.teamcode.pedro.teleop.methods.CircleObstacle;
+import org.firstinspires.ftc.teamcode.pedro.teleop.methods.BoxObstacle;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Drivetrain;
 
 import java.util.ArrayList;
@@ -24,14 +24,15 @@ import java.util.List;
 public class APF_Obstacle_Test extends OpMode {
 
     // tuning
-    public static double START_X = 53.5, START_Y = 6.5, START_HEADING = 180;
+    public static double START_X = 6.25, START_Y = 6.75, START_HEADING = 90;
 
-    public static double LX = 47, LY = 69.53, LR = 6;
-    public static double RX = 95.35, RY = 71.08, RR = 6;
+    // Two rectangles by corners (field inches): bottom-left (MIN_X, MIN_Y), top-right (MAX_X, MAX_Y).
+    public static double L_MIN_X = 45.9, L_MIN_Y = 48.82, L_MAX_X = 48.65, L_MAX_Y = 92.53;
+    public static double R_MIN_X = 94.66, R_MIN_Y = 47.94, R_MAX_X = 97.41, R_MAX_Y = 92.55;
 
     public static double INFLUENCE = 12;
 
-    public static double K_REP = 50;//push strength
+    public static double K_REP = 70;//push strength
     public static double MAX_PUSH = 0.8; //prevents robot flinging
     public static double ROBOT_RADIUS = 9;
 
@@ -42,7 +43,7 @@ public class APF_Obstacle_Test extends OpMode {
     private final PoseFactory pf = PoseFactory.degrees();
     private Follower follower;
     private Drivetrain drive;
-    private final List<CircleObstacle> obstacles = new ArrayList<>();
+    private final List<BoxObstacle> obstacles = new ArrayList<>();
 
     private boolean avoidOn = true;
     private boolean lastY = false;
@@ -59,8 +60,9 @@ public class APF_Obstacle_Test extends OpMode {
 
         telemetry.addLine("APF Obstacle Test");
         telemetry.addData("Start", "(%.0f, %.0f) facing %.0f°", START_X, START_Y, START_HEADING);
-        telemetry.addData("Left Hive", "(%.0f, %.0f) r=%.0f", LX, LY, LR);
-        telemetry.addData("Right Hive", "(%.0f, %.0f) r=%.0f", RX, RY, RR);
+        telemetry.addData("Left box", "x %.1f-%.1f, y %.1f-%.1f", L_MIN_X, L_MAX_X, L_MIN_Y, L_MAX_Y);
+        telemetry.addData("Right box", "x %.1f-%.1f, y %.1f-%.1f", R_MIN_X, R_MAX_X, R_MIN_Y, R_MAX_Y);
+        telemetry.update();
         telemetry.update();
     }
 
@@ -69,11 +71,9 @@ public class APF_Obstacle_Test extends OpMode {
         follower.update();
         Pose p = follower.pose();
 
-        // rebuild each loop
-        //Dashboard changes can apply live
         obstacles.clear();
-        obstacles.add(new CircleObstacle(LX, LY, LR, INFLUENCE, K_REP));
-        obstacles.add(new CircleObstacle(RX, RY, RR, INFLUENCE, K_REP));
+        obstacles.add(new BoxObstacle(L_MIN_X, L_MIN_Y, L_MAX_X, L_MAX_Y, INFLUENCE, K_REP));
+        obstacles.add(new BoxObstacle(R_MIN_X, R_MIN_Y, R_MAX_X, R_MAX_Y, INFLUENCE, K_REP));
 
         if (gamepad1.y && !lastY) avoidOn = !avoidOn;
         lastY = gamepad1.y;
@@ -90,7 +90,7 @@ public class APF_Obstacle_Test extends OpMode {
 
         // push from obstacles
         Pose2D robotPose = new Pose2D(DistanceUnit.INCH, p.x(), p.y(), AngleUnit.RADIANS, h);
-        Vector2D push = drive.calculateRepulsion(robotPose, obstacles);
+        Vector2D push = drive.calculateBoxRepulsion(robotPose, obstacles, ROBOT_RADIUS);
         pushX = push.x();
         pushY = push.y();
 
@@ -127,9 +127,8 @@ public class APF_Obstacle_Test extends OpMode {
     // Robot edge to the closest obstacle's edge (in), for telemetry.
     private double nearestGap(Pose p) {
         double best = Double.MAX_VALUE;
-        for (CircleObstacle o : obstacles) {
-            double gap = Math.hypot(p.x() - o.x, p.y() - o.y) - o.radius - ROBOT_RADIUS;
-            best = Math.min(best, gap);
+        for (BoxObstacle o : obstacles) {
+            best = Math.min(best, o.gap(p.x(), p.y(), ROBOT_RADIUS));
         }
         return best;
     }

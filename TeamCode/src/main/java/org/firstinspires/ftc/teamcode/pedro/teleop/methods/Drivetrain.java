@@ -116,7 +116,7 @@ public class Drivetrain {
             double surfaceDist = distToCenter - obs.radius - 9.0;
 
             if (surfaceDist < obs.influenceRadius) {
-                // Clamp minimum distance to prevent division by zero / infinite spikes
+                // Clamp minimum distance to prevent division by zero or infinite spikes
                 double safeDist = Math.max(surfaceDist, 1.0);
 
                 double magnitude = obs.kRep * (1.0 / safeDist - 1.0 / obs.influenceRadius) / (safeDist * safeDist);
@@ -125,6 +125,48 @@ public class Drivetrain {
                 double ux = dx / distToCenter;
                 double uy = dy / distToCenter;
 
+                totalFx += magnitude * ux;
+                totalFy += magnitude * uy;
+            }
+        }
+        return Vector2D.cartesian(totalFx, totalFy);
+    }
+
+//no gaps like with circle
+    // using this
+    public Vector2D calculateBoxRepulsion(Pose2D robotPose, List<BoxObstacle> boxes, double robotRadius) {
+        double x = robotPose.getX(DistanceUnit.INCH);
+        double y = robotPose.getY(DistanceUnit.INCH);
+        double totalFx = 0;
+        double totalFy = 0;
+
+        for (BoxObstacle box : boxes) {
+            // closest point on the box to the robot center
+            double cx = Math.max(box.minX, Math.min(x, box.maxX));
+            double cy = Math.max(box.minY, Math.min(y, box.maxY));
+            double dx = x - cx;
+            double dy = y - cy;
+            double dist = Math.hypot(dx, dy);
+
+            double ux, uy;
+            if (dist < 1e-6) {
+                // Center is inside the box (odometry drift): push out through the nearest side.
+                double toLeft = x - box.minX, toRight = box.maxX - x;
+                double toBottom = y - box.minY, toTop = box.maxY - y;
+                double min = Math.min(Math.min(toLeft, toRight), Math.min(toBottom, toTop));
+                if (min == toLeft) { ux = -1; uy = 0; }
+                else if (min == toRight) { ux = 1; uy = 0; }
+                else if (min == toBottom) { ux = 0; uy = -1; }
+                else { ux = 0; uy = 1; }
+            } else {
+                ux = dx / dist;
+                uy = dy / dist;
+            }
+
+            double surfaceDist = dist - robotRadius;
+            if (surfaceDist < box.influenceRadius) {
+                double safeDist = Math.max(surfaceDist, 1.0);
+                double magnitude = box.kRep * (1.0 / safeDist - 1.0 / box.influenceRadius) / (safeDist * safeDist);
                 totalFx += magnitude * ux;
                 totalFy += magnitude * uy;
             }

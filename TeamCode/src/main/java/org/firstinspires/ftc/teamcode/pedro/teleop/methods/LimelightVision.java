@@ -296,6 +296,30 @@ public class LimelightVision {
         return null;
     }
 
+    // ---- Restored for HiveTurretAim / Hive (aditi-local) ----
+    public boolean isRedAlliance() {
+        return redAlliance;
+    }
+
+    public double readTx(int tagID) {
+        LLResultTypes.FiducialResult tag = findTag(tagID);
+        return tag == null ? Double.NaN : tag.getTargetXDegrees();
+    }
+
+    public double readTy(int tagID) {
+        LLResultTypes.FiducialResult tag = findTag(tagID);
+        return tag == null ? Double.NaN : tag.getTargetYDegrees();
+    }
+
+    public double readTa(int tagID) {
+        LLResultTypes.FiducialResult tag = findTag(tagID);
+        return tag == null ? Double.NaN : tag.getTargetArea();
+    }
+
+    public boolean hasAllianceTags() {
+        return validFrame && (visibleTags[0] > 0 || visibleTags[1] > 0);
+    }
+
     public boolean hasValidFrame() {
         return validFrame;
     }
