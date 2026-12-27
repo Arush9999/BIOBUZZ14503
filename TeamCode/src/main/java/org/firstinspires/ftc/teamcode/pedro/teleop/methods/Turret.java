@@ -77,6 +77,17 @@ public class Turret {
         return aimDegrees;
     }
 
+    /** Which way the turret points compared to the robot's front, in degrees (+ = turned left). */
+    public double getFacingDegrees() {
+        return normalizeAngle(-(aimDegrees - Constants.TURRET_POSITION_OFFSET) - Constants.TURRET_OFFSET);
+    }
+
+    /** Turn the turret toward this angle from the robot's front (+ = left). Moves smoothly. */
+    public void setFacingDegrees(double facingDeg) {
+        double aim = -(facingDeg + Constants.TURRET_OFFSET) + Constants.TURRET_POSITION_OFFSET;
+        slewTo(angleToServo(normalizeAngle(aim)));
+    }
+
     public void update(Follower follower) {
         aimAt(follower, Constants.GOAL_X, Constants.GOAL_Y);
     }
