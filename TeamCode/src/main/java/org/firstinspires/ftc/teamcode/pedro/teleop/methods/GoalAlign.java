@@ -4,10 +4,6 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants;
 
-/**
- * Odometry goal selection + chassis heading align.
- * Near/far goal is chosen by which side of {@link Constants#FIELD_MID_Y} the robot is on.
- */
 public final class GoalAlign {
 
     private GoalAlign() {}
@@ -16,7 +12,7 @@ public final class GoalAlign {
         return redAlliance ? Constants.RED_GOAL_X : Constants.BLUE_GOAL_X;
     }
 
-    /** Audience (low Y) if robot is below mid-field; scoring (high Y) if above. */
+    /** Audience hive while robot Y is below midfield; scoring hive after crossing Y=72. */
     public static double goalY(double robotY) {
         return robotY < Constants.FIELD_MID_Y
                 ? Constants.AUDIENCE_GOAL_Y
@@ -27,17 +23,13 @@ public final class GoalAlign {
         return robotY < Constants.FIELD_MID_Y;
     }
 
-    /** Write active {@link Constants#GOAL_X}/{@link Constants#GOAL_Y} from odometry. */
     public static void applyActiveGoal(double robotY, boolean redAlliance) {
         double gx = goalX(redAlliance);
         double gy = goalY(robotY);
         Constants.GOAL_X = gx;
         Constants.GOAL_Y = gy;
-        Constants.RED_GOAL_Y = gy;
-        Constants.BLUE_GOAL_Y = gy;
     }
 
-    /** Field heading (deg) from robot XY toward the active goal. */
     public static double headingToGoalDeg(double robotX, double robotY, boolean redAlliance) {
         return Math.toDegrees(Math.atan2(
                 goalY(robotY) - robotY,

@@ -40,20 +40,8 @@ public class FlowerFlap {
         }
     }
 
-    public boolean isDown() {
-        return Math.abs(position - Constants.FLOWER_FLAP_DOWN) < Constants.FLOWER_FLAP_TOLERANCE;
-    }
-
     public double getPosition() {
         return position;
-    }
-
-    public Servo getServo() {
-        return flowerFlap;
-    }
-
-    public Command toggleCommand() {
-        return instant(this::toggle);
     }
 
     public Command upCommand() {

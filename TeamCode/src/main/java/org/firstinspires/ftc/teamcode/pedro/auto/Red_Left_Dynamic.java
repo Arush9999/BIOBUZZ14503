@@ -16,14 +16,13 @@ import static org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.TR
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
-import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import org.firstinspires.ftc.teamcode.pedro.misc.Constants;
+import org.firstinspires.ftc.teamcode.pedro.teleop.methods.ArducamVision;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.FlowerFlap;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Intake;
-import org.firstinspires.ftc.teamcode.pedro.teleop.methods.LimelightVision;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Shooter;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Transfer;
 import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Turret;
@@ -31,50 +30,47 @@ import org.firstinspires.ftc.teamcode.pedro.teleop.methods.Turret;
 @Autonomous(name = "Red_Left_Dynamic", group = "Auto")
 public class Red_Left_Dynamic extends OpMode {
 
-    private static final double PATH_SPEED = 1;
     private static final double SLOW_SPEED = 0.25;
-    private static final double PICKUP_SPEED = 0.5;
     private static final long PRELOAD_SPINUP_MS = 3500;
     private static final long PRELOAD_SHOT_MS = 1500;
     private static final long SHOT_MS = 1500;
     private static final long PRE_SHOT_WAIT_MS = 1000;
-    private static final long INTAKE_WAIT_MS = 100;
     private static final long FLAP_WAIT_MS = 100;
-    private static final long INTAKE_PATH_TIMEOUT_MS = 1000;
+    private static final long PATH_WAIT_MS = 1000;
     private static final long HIVE_TIP_TIMEOUT_MS = 1000;
-    private static final double TURRET_PRELOAD_POS = 0.22;
-    private static final double TURRET_NEAR_POS = 0.22;   // (53.5, 8)
-    private static final double TURRET_FAR_POS = 0.26;     // (48, 130)
-    private static final double NEAR_SHOT_VELOCITY = 1635;
-    private static final double FAR_SHOT_VELOCITY = 1620;
+    private static final long CHECK_WAIT_MS = 5000;
+    private static final double TURRET_PRELOAD_POS = 0.375;
+    private static final double TURRET_CHECK_POS = 0.275;
+    private static final double TURRET_MIDDLE_POS = 0.15;
+    private static final double TURRET_LAST_POS = 0.75;
+    private static final double SHOOTER_MIDDLE_VELOCITY = 1545;
+    private static final double SHOOTER_LAST_VELOCITY = 1560;
 
     private final Paths_Red_Left_Dynamic paths = new Paths_Red_Left_Dynamic();
     private Follower follower;
+    private FlowerFlap flowerFlap;
     private Intake intake;
     private Transfer transfer;
     private Shooter shooter;
     private Turret turret;
-    private FlowerFlap flowerFlap;
-    private LimelightVision vision;
-    private double intakePower = 0;
+    private ArducamVision vision;
     private double transferPower = 0;
+    private boolean shooterOn = false;
     private boolean hiveTipped = false;
 
     @Override
     public void init() {
         Scheduler.reset();
-        org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants.SHOOTER_TARGET_VELOCITY = 1635;
-
         follower = Constants.create(hardwareMap);
         follower.setPose(paths.startPose());
+        flowerFlap = new FlowerFlap(hardwareMap);
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
         shooter = new Shooter(hardwareMap);
         shooter.setTargetVelocity(SHOOTER_TARGET_VELOCITY);
         turret = new Turret(hardwareMap);
         turret.setPosition(TURRET_PRELOAD_POS);
-        flowerFlap = new FlowerFlap(hardwareMap);
-        vision = new LimelightVision(hardwareMap, true);
+        vision = new ArducamVision(hardwareMap, true);
 
         telemetry.addLine("Red_Left_Dynamic");
         telemetry.addData("Target vel", "%.0f", SHOOTER_TARGET_VELOCITY);
@@ -84,44 +80,36 @@ public class Red_Left_Dynamic extends OpMode {
     @Override
     public void start() {
         vision.start();
+        intake.setPower(INTAKE_POWER);
         schedule(sequential(
-                shooter.spinUpCommand(SHOOTER_TARGET_VELOCITY),
-                follow(follower, paths.path1()),
                 preloadShot(),
-
-                // Tip intake
-                follow(follower, paths.path2().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                follow(follower, paths.path3().with(Constants.foresightConfig.maxPathSpeed.at(SLOW_SPEED))),
-                waitMs(INTAKE_WAIT_MS),
-
-                follow(follower, paths.path4().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                waitMs(1000),
+                follow(follower, paths.seq1Path1()),
+                follow(follower, paths.seq1Path2().with(Constants.foresightConfig.maxPathSpeed.at(SLOW_SPEED))),
+                follow(follower, paths.seq1Path3()),
+                instant(() -> turret.setPosition(TURRET_CHECK_POS)),
+                waitMs(CHECK_WAIT_MS),
                 checkHiveTip(HIVE_TIP_TIMEOUT_MS),
-                conditional(() -> hiveTipped, option1(), option2())
+                conditional(() -> hiveTipped, sequence2a(), sequence2b())
         ));
     }
 
     @Override
     public void loop() {
         vision.update();
-        shooter.setRunning(true);
-        shooter.update();
         follower.update();
         Scheduler.execute();
-        intake.setPower(intakePower);
+        intake.setPower(INTAKE_POWER);
         transfer.setPower(transferPower);
+        if (shooterOn) {
+            shooter.setRunning(true);
+            shooter.update();
+        }
 
         telemetry.addData("Pose", follower.pose());
         telemetry.addData("Following", follower.following());
         telemetry.addData("Hive tipped", hiveTipped);
-        telemetry.addData("Camera", vision.hasValidFrame());
-        telemetry.addData("Cell0 tags", vision.getVisibleTagCount(0));
-        telemetry.addData("Intake", intakePower);
-        telemetry.addData("Transfer", transferPower);
-        telemetry.addData("Shooter", shooter.isRunning() ? "ON" : "OFF");
-        telemetry.addData("targetVelocity", shooter.getTargetVelocity());
-        telemetry.addData("actualVelocity", shooter.getShooter().getVelocity());
-        telemetry.addData("Flower flap", flowerFlap.getPosition());
+        telemetry.addData("Red tags", allianceTagCount());
+        telemetry.addData("Shooter", "%.0f / %.0f", shooter.getShooter().getVelocity(), shooter.getTargetVelocity());
         telemetry.update();
     }
 
@@ -130,109 +118,87 @@ public class Red_Left_Dynamic extends OpMode {
         intake.stop();
         transfer.stop();
         shooter.stop();
-        vision.stop();
+        vision.close();
     }
 
-    /** Hive tipped when cell-0 tags are not visible (start-of-match cell). */
+    /** Hive tipped when no red alliance tags are visible. */
     private Command checkHiveTip(long timeoutMs) {
         return sequential(
                 instant(() -> hiveTipped = true),
                 race(
-                        waitUntil(() -> vision.getVisibleTagCount(0) > 0),
+                        waitUntil(() -> allianceTagCount() > 0),
                         waitMs(timeoutMs)
                 ),
-                instant(() -> hiveTipped = vision.getVisibleTagCount(0) == 0)
+                instant(() -> hiveTipped = allianceTagCount() == 0)
         );
     }
 
-    private Command option1() {
-        return sequential(
-                instant(() -> { turret.setPosition(TURRET_FAR_POS); shooter.setTargetVelocity(FAR_SHOT_VELOCITY); }),
-                follow(follower, paths.option1Path1().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                shotAfterPath(TURRET_FAR_POS, FAR_SHOT_VELOCITY),
+    /** Red vision is constructed with redAlliance=true, so these counts ignore blue tags. */
+    private int allianceTagCount() {
+        return vision.getVisibleTagCount(0) + vision.getVisibleTagCount(1);
+    }
 
-                // Gate pickup
-                follow(follower, paths.option1Path2().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
+    private Command sequence2a() {
+        return sequential(
+                follow(follower, paths.seq2aPath1()),
+                shotAfterPath(TURRET_MIDDLE_POS, SHOOTER_MIDDLE_VELOCITY),
+
+                follow(follower, paths.seq2aPath2()),
                 flowerFlap.downCommand(),
                 waitMs(FLAP_WAIT_MS),
-                followWithTimeout(
-                        paths.option1Path3().with(Constants.foresightConfig.maxPathSpeed.at(PICKUP_SPEED)),
-                        INTAKE_PATH_TIMEOUT_MS),
-                waitMs(INTAKE_WAIT_MS),
-                follow(follower, paths.option1Path4().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
+                follow(follower, paths.seq2aPath3()),
+                waitMs(PATH_WAIT_MS),
+                shotAfterPath(TURRET_MIDDLE_POS, SHOOTER_MIDDLE_VELOCITY),
+
+                follow(follower, paths.seq2aPath4()),
+                follow(follower, paths.seq2aPath5()),
+                follow(follower, paths.seq2aPath6()),
+                waitMs(PATH_WAIT_MS),
+                follow(follower, paths.seq2aPath7()),
+                follow(follower, paths.seq2aPath8()),
+                shotAfterPath(TURRET_LAST_POS, SHOOTER_LAST_VELOCITY),
+
                 flowerFlap.upCommand(),
                 waitMs(FLAP_WAIT_MS),
-                instant(() -> { turret.setPosition(TURRET_FAR_POS); shooter.setTargetVelocity(FAR_SHOT_VELOCITY); }),
-                follow(follower, paths.option1Path5().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                shotAfterPath(TURRET_FAR_POS, FAR_SHOT_VELOCITY),
-
-                follow(follower, paths.option1Path6().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED)))
+                follow(follower, paths.seq2aPath9())
         );
     }
 
-    private Command option2() {
+    private Command sequence2b() {
         return sequential(
-                follow(follower, paths.option2Path1().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                shotAfterPath(TURRET_NEAR_POS, NEAR_SHOT_VELOCITY),
-
-                // Gate pickup
+                follow(follower, paths.seq2bPath1()),
+                follow(follower, paths.seq2bPath2()),
                 flowerFlap.downCommand(),
                 waitMs(FLAP_WAIT_MS),
-                follow(follower, paths.option2Path2().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                waitMs(INTAKE_WAIT_MS),
-                follow(follower, paths.option2Path3().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                waitMs(1000),
+                follow(follower, paths.seq2bPath3()),
+                waitMs(PATH_WAIT_MS),
+                follow(follower, paths.seq2bPath4()),
                 flowerFlap.upCommand(),
                 waitMs(FLAP_WAIT_MS),
 
-                checkHiveTip(HIVE_TIP_TIMEOUT_MS),
-                conditional(() -> hiveTipped, option2b(), option2a())
-        );
-    }
+                follow(follower, paths.seq2bPath5()),
+                shotAfterPath(TURRET_MIDDLE_POS, SHOOTER_MIDDLE_VELOCITY),
 
-    private Command option2a() {
-        return sequential(
-                follow(follower, paths.option2aPath1().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                shotAfterPath(TURRET_NEAR_POS, NEAR_SHOT_VELOCITY),
-                follow(follower, paths.option2aPath2().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED)))
-        );
-    }
+                follow(follower, paths.seq2bPath6()),
+                flowerFlap.downCommand(),
+                waitMs(FLAP_WAIT_MS),
+                follow(follower, paths.seq2bPath7()),
+                waitMs(PATH_WAIT_MS),
+                shotAfterPath(TURRET_MIDDLE_POS, SHOOTER_MIDDLE_VELOCITY),
 
-    private Command option2b() {
-        return sequential(
-                instant(() -> { turret.setPosition(TURRET_FAR_POS); shooter.setTargetVelocity(FAR_SHOT_VELOCITY); }),
-                follow(follower, paths.option2bPath1().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED))),
-                shotAfterPath(TURRET_FAR_POS, FAR_SHOT_VELOCITY),
-                follow(follower, paths.option2bPath2().with(Constants.foresightConfig.maxPathSpeed.at(PATH_SPEED)))
+                follow(follower, paths.seq2bPath8()),
+                flowerFlap.upCommand(),
+                waitMs(FLAP_WAIT_MS),
+                follow(follower, paths.seq2bPath9())
         );
-    }
-
-    /**
-     * Follows until parametric end or timeout. Stops the follower at the current pose on timeout
-     * so the next path can start from where we are (Ivy race alone does not stop Pedro).
-     */
-    private Command followWithTimeout(Path path, long timeoutMs) {
-        final long[] startNs = new long[1];
-        return Command.build()
-                .setStart(() -> {
-                    startNs[0] = System.nanoTime();
-                    follower.follow(path);
-                })
-                .setDone(() -> follower.atParametricEnd()
-                        || (System.nanoTime() - startNs[0]) >= timeoutMs * 1_000_000L)
-                .setEnd(end -> {
-                    if (!follower.atParametricEnd()) {
-                        follower.hold(follower.pose());
-                    }
-                });
     }
 
     private Command preloadShot() {
         return sequential(
                 instant(() -> {
-                    intakePower = INTAKE_POWER;
                     transferPower = -TRANSFER_REVERSE_POWER;
                     turret.setPosition(TURRET_PRELOAD_POS);
+                    shooterOn = true;
                     shooter.setTargetVelocity(SHOOTER_TARGET_VELOCITY);
                     shooter.setRunning(true);
                     shooter.update();
@@ -244,19 +210,16 @@ public class Red_Left_Dynamic extends OpMode {
         );
     }
 
-    private Command shotAfterPath(double turretPos, double velocity) {
+    private Command shotAfterPath(double turretPos, double shooterVelocity) {
         return sequential(
-                instant(() -> shooter.setTargetVelocity(velocity)),
+                instant(() -> {
+                    shooter.setRunning(true);
+                    shooter.setTargetVelocity(shooterVelocity);
+                    turret.setPosition(turretPos);
+                }),
                 waitMs(PRE_SHOT_WAIT_MS),
-                instant(() -> turret.setPosition(turretPos)),
-                transferOnWait(SHOT_MS)
-        );
-    }
-
-    private Command transferOnWait(long ms) {
-        return sequential(
                 instant(this::transferForward),
-                waitMs(ms),
+                waitMs(SHOT_MS),
                 instant(this::transferReverse)
         );
     }

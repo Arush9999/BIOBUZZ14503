@@ -1,16 +1,10 @@
 package org.firstinspires.ftc.teamcode.pedro.teleop.methods;
 
-import static com.pedropathing.ivy.commands.Commands.infinite;
-import static com.pedropathing.ivy.commands.Commands.instant;
-
-import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants;
-
-import java.util.function.DoubleSupplier;
 
 public class Intake {
 
@@ -47,17 +41,5 @@ public class Intake {
 
     public DcMotor getIntake() {
         return intake;
-    }
-
-    public Command teleOpCommand(DoubleSupplier forwardTrigger, DoubleSupplier reverseTrigger) {
-        return infinite(() -> run(forwardTrigger.getAsDouble(), reverseTrigger.getAsDouble()));
-    }
-
-    public Command onCommand() {
-        return instant(() -> setPower(Constants.INTAKE_POWER));
-    }
-
-    public Command stopCommand() {
-        return instant(this::stop);
     }
 }

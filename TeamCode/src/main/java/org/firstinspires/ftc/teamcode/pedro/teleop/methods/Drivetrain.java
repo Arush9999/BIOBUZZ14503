@@ -1,16 +1,10 @@
 package org.firstinspires.ftc.teamcode.pedro.teleop.methods;
 
-import static com.pedropathing.ivy.commands.Commands.infinite;
-import static com.pedropathing.ivy.commands.Commands.instant;
-
-import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.pedro.teleop.constants.Constants;
-
-import java.util.function.DoubleSupplier;
 
 public class Drivetrain {
 
@@ -33,10 +27,6 @@ public class Drivetrain {
             motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
             motor.setPower(0);
         }
-    }
-
-    public void drive(double forward, double strafe, double turn) {
-        drive(forward, strafe, turn, true);
     }
 
     /** @param scaleManualTurn false when {@code turn} is already a closed-loop power. */
@@ -67,33 +57,5 @@ public class Drivetrain {
 
     public void stop() {
         setPowers(0, 0, 0, 0);
-    }
-
-    public DcMotor getLF() {
-        return LF;
-    }
-
-    public DcMotor getLB() {
-        return LB;
-    }
-
-    public DcMotor getRF() {
-        return RF;
-    }
-
-    public DcMotor getRB() {
-        return RB;
-    }
-
-    public Command teleOpCommand(DoubleSupplier forward, DoubleSupplier strafe, DoubleSupplier turn) {
-        return infinite(() -> drive(
-                forward.getAsDouble(),
-                strafe.getAsDouble(),
-                turn.getAsDouble()
-        ));
-    }
-
-    public Command stopCommand() {
-        return instant(this::stop);
     }
 }

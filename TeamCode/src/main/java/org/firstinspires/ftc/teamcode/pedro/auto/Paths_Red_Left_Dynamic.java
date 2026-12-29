@@ -2,140 +2,136 @@ package org.firstinspires.ftc.teamcode.pedro.auto;
 
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
-import static com.pedropathing.api.Paths.path;
 
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 
-import org.firstinspires.ftc.teamcode.pedro.misc.Constants;
-
-/**
- * Paths from Red_Left_Dynamic_*.pp.json
- * Setup / A / B_Setup / B1 / B2
- * (was Dynamic / option1 / option2 / option2b / option2a).
- */
+/** Paths from Dynamic_Sequence_1 / 2a / 2b (start heading forced to 180). */
 public class Paths_Red_Left_Dynamic {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    // --- Setup ---
     private final Pose start = poseFactory.of(53.5, 6.5, 180);
-    private final Pose d1 = poseFactory.of(53.5, 8, 180);
-    private final Pose d2 = poseFactory.of(24, 6.5, 180);
-    private final Pose d3 = poseFactory.of(9.5, 6.5, 180);
-    private final Pose d4 = poseFactory.of(36, 8, 180);
-    private final Pose d2Control = poseFactory.of(53.5, 6.5, 0);
-    private final Pose d4Control = poseFactory.of(9.5, 8, 0);
+    private final Pose seq1Point1 = poseFactory.of(24, 6.5, 180);
+    private final Pose seq1Point2 = poseFactory.of(9.5, 6.5, 180);
+    private final Pose seq1Point3 = poseFactory.of(24, 12, 180);
+    private final Pose seq1Point3Control = poseFactory.of(9.5, 12, 0);
 
-    // --- A (tipped) ---
-    private final Pose o1p1 = poseFactory.of(48, 130, 0);
-    private final Pose o1p2 = poseFactory.of(48, 120, 90);
-    private final Pose o1p3 = poseFactory.of(48, 127, 90);
-    private final Pose o1p4 = poseFactory.of(48, 120, 90);
-    private final Pose o1p5 = poseFactory.of(48, 130, 0);
-    private final Pose o1p6 = poseFactory.of(12, 96, 0);
-    private final Pose o1p1Control = poseFactory.of(16, 72, 0);
-    private final Pose o1p6Control = poseFactory.of(12, 130, 0);
+    private final Pose seq2aPoint1 = poseFactory.of(48, 125, 90);
+    private final Pose seq2aPoint1Control = poseFactory.of(24, 84, 0);
+    private final Pose seq2aPoint2 = poseFactory.of(48, 112, 90);
+    private final Pose seq2aPoint3 = poseFactory.of(48, 125, 90);
+    private final Pose seq2aPoint4 = poseFactory.of(48, 112, 90);
+    private final Pose seq2aPoint5 = poseFactory.of(24, 48, 180);
+    private final Pose seq2aPoint5Control = poseFactory.of(24, 96, 0);
+    private final Pose seq2aPoint6 = poseFactory.of(16, 48, 180);
+    private final Pose seq2aPoint7 = poseFactory.of(24, 48, 180);
+    private final Pose seq2aPoint8 = poseFactory.of(36, 128, 270);
+    private final Pose seq2aPoint8Control = poseFactory.of(24, 96, 0);
+    private final Pose seq2aPoint9 = poseFactory.of(12, 120, 270);
+    private final Pose seq2aPoint9Control = poseFactory.of(12, 128, 0);
 
-    // --- B_Setup (not tipped) ---
-    private final Pose o2p1 = poseFactory.of(53.5, 8, 180);
-    private final Pose o2p2 = poseFactory.of(13, 48, 180);
-    private final Pose o2p3 = poseFactory.of(36, 8, 180);
-    private final Pose o2p2Control1 = poseFactory.of(36, 12, 0);
-    private final Pose o2p2Control2 = poseFactory.of(36, 48, 0);
-    private final Pose o2p3Control = poseFactory.of(36, 48, 0);
-
-    // --- B2 (still not tipped) ---
-    private final Pose o2ap1 = poseFactory.of(53.5, 8, 180);
-    private final Pose o2ap2 = poseFactory.of(12, 96, 180);
-    private final Pose o2ap2Control = poseFactory.of(12, 8, 0);
-
-    // --- B1 (tipped after B_Setup) ---
-    private final Pose o2bp1 = poseFactory.of(48, 130, 0);
-    private final Pose o2bp2 = poseFactory.of(12, 96, 0);
-    private final Pose o2bp1Control = poseFactory.of(16, 72, 0);
-    private final Pose o2bp2Control = poseFactory.of(12, 130, 0);
+    private final Pose seq2bPoint1 = poseFactory.of(53.5, 6.5, 180);
+    private final Pose seq2bPoint1Control = poseFactory.of(53.5, 12, 0);
+    private final Pose seq2bPoint2 = poseFactory.of(24, 48, 180);
+    private final Pose seq2bPoint2Control1 = poseFactory.of(53.5, 24, 0);
+    private final Pose seq2bPoint2Control2 = poseFactory.of(24, 32, 0);
+    private final Pose seq2bPoint3 = poseFactory.of(16, 48, 180);
+    private final Pose seq2bPoint4 = poseFactory.of(24, 48, 180);
+    private final Pose seq2bPoint5 = poseFactory.of(48, 125, 90);
+    private final Pose seq2bPoint5Control = poseFactory.of(24, 96, 0);
+    private final Pose seq2bPoint6 = poseFactory.of(48, 112, 90);
+    private final Pose seq2bPoint7 = poseFactory.of(48, 125, 90);
+    private final Pose seq2bPoint8 = poseFactory.of(48, 112, 90);
+    private final Pose seq2bPoint9 = poseFactory.of(12, 120, 270);
+    private final Pose seq2bPoint9Control = poseFactory.of(48, 120.107, 0);
 
     public Pose startPose() {
         return start;
     }
 
-    // Setup
-    public Path path1() {
-        return line(start, d1).constant(d1)
-                .with(Constants.foresightConfig.maxPathSpeed.at(1.0));
+    public Path seq1Path1() {
+        return line(start, seq1Point1).tangent();
     }
 
-    public Path path2() {
-        return curve(d1, d2Control, d2).constant(d2);
+    public Path seq1Path2() {
+        return line(seq1Point1, seq1Point2).tangent();
     }
 
-    public Path path3() {
-        return line(d2, d3).constant(d3);
+    public Path seq1Path3() {
+        return curve(seq1Point2, seq1Point3Control, seq1Point3).constant(seq1Point3);
     }
 
-    public Path path4() {
-        return curve(d3, d4Control, d4).constant(d4);
+    public Path seq2aPath1() {
+        return curve(seq1Point3, seq2aPoint1Control, seq2aPoint1).linear(seq1Point3, seq2aPoint1);
     }
 
-    // A
-    public Path option1Path1() {
-        return curve(d4, o1p1Control, o1p1).linear(d4, o1p1);
+    public Path seq2aPath2() {
+        return line(seq2aPoint1, seq2aPoint2).reverseTangent();
     }
 
-    public Path option1Path2() {
-        return line(o1p1, o1p2).linear(o1p1, o1p2);
+    public Path seq2aPath3() {
+        return line(seq2aPoint2, seq2aPoint3).tangent();
     }
 
-    public Path option1Path3() {
-        return line(o1p2, o1p3).constant(o1p3);
+    public Path seq2aPath4() {
+        return line(seq2aPoint3, seq2aPoint4).reverseTangent();
     }
 
-    public Path option1Path4() {
-        return line(o1p3, o1p4).reverseTangent();
+    public Path seq2aPath5() {
+        return curve(seq2aPoint4, seq2aPoint5Control, seq2aPoint5).linear(seq2aPoint4, seq2aPoint5);
     }
 
-    public Path option1Path5() {
-        return line(o1p4, o1p5).linear(o1p4, o1p5);
+    public Path seq2aPath6() {
+        return line(seq2aPoint5, seq2aPoint6).tangent();
     }
 
-    public Path option1Path6() {
-        return curve(o1p5, o1p6Control, o1p6).reverseTangent();
+    public Path seq2aPath7() {
+        return line(seq2aPoint6, seq2aPoint7).reverseTangent();
     }
 
-    // B_Setup
-    public Path option2Path1() {
-        return line(d4, o2p1).constant(o2p1);
+    public Path seq2aPath8() {
+        return curve(seq2aPoint7, seq2aPoint8Control, seq2aPoint8).linear(seq2aPoint7, seq2aPoint8);
     }
 
-    public Path option2Path2() {
-        return curve(o2p1, o2p2Control1, o2p2Control2, o2p2).constant(o2p2);
+    public Path seq2aPath9() {
+        return curve(seq2aPoint8, seq2aPoint9Control, seq2aPoint9).reverseTangent();
     }
 
-    public Path option2Path3() {
-        return curve(o2p2, o2p3Control, o2p3).constant(o2p3);
+    public Path seq2bPath1() {
+        return curve(seq1Point3, seq2bPoint1Control, seq2bPoint1).constant(seq2bPoint1);
     }
 
-    // B2
-    public Path option2aPath1() {
-        return line(o2p3, o2ap1).constant(o2ap1);
+    public Path seq2bPath2() {
+        return curve(seq2bPoint1, seq2bPoint2Control1, seq2bPoint2Control2, seq2bPoint2).constant(seq2bPoint2);
     }
 
-    public Path option2aPath2() {
-        return curve(o2ap1, o2ap2Control, o2ap2).tangent();
+    public Path seq2bPath3() {
+        return line(seq2bPoint2, seq2bPoint3).tangent();
     }
 
-    // B1
-    public Path option2bPath1() {
-        return curve(o2p3, o2bp1Control, o2bp1).linear(o2p3, o2bp1);
+    public Path seq2bPath4() {
+        return line(seq2bPoint3, seq2bPoint4).reverseTangent();
     }
 
-    public Path option2bPath2() {
-        return curve(o2bp1, o2bp2Control, o2bp2).reverseTangent();
+    public Path seq2bPath5() {
+        return curve(seq2bPoint4, seq2bPoint5Control, seq2bPoint5).linear(seq2bPoint4, seq2bPoint5);
     }
 
-    public Path route() {
-        return path(path1(), path2(), path3(), path4());
+    public Path seq2bPath6() {
+        return line(seq2bPoint5, seq2bPoint6).reverseTangent();
+    }
+
+    public Path seq2bPath7() {
+        return line(seq2bPoint6, seq2bPoint7).tangent();
+    }
+
+    public Path seq2bPath8() {
+        return line(seq2bPoint7, seq2bPoint8).reverseTangent();
+    }
+
+    public Path seq2bPath9() {
+        return curve(seq2bPoint8, seq2bPoint9Control, seq2bPoint9).linear(seq2bPoint8, seq2bPoint9);
     }
 }

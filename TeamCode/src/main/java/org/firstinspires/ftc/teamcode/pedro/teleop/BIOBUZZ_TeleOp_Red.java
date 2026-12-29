@@ -9,4 +9,14 @@ public class BIOBUZZ_TeleOp_Red extends BIOBUZZ_TeleOp {
     protected boolean isRedAlliance() {
         return true;
     }
+
+    @Override
+    protected boolean usePoseKalman() {
+        return true;
+    }
+
+    @Override
+    protected boolean useTurretOdometryAim() {
+        return true;
+    }
 }

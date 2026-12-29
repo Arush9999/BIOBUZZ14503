@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.pedro.misc;
 
-import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.pedropathing.tuning.autotune.Procedure;
