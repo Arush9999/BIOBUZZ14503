@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BIOBUZZ Hive Tip Check: Program Walkthrough</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0;
+    --card: #f6f8fa; --accent: #0969da; --code-bg: #eff2f5;
+    --new: #1a7f37; --new-bg: #dafbe1; --debug: #9a6700; --debug-bg: #fff8c5;
+    --same: #59636e; --same-bg: #eaeef2; --bug: #cf222e; --bug-bg: #ffebe9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #30363d;
+      --card: #161b22; --accent: #4493f8; --code-bg: #1f242c;
+      --new: #3fb950; --new-bg: #12261e; --debug: #d29922; --debug-bg: #272115;
+      --same: #9198a1; --same-bg: #21262d; --bug: #f85149; --bug-bg: #2d1416;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .wrap { display: grid; grid-template-columns: 260px 1fr; max-width: 1280px; margin: 0 auto; }
+  nav {
+    position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+    padding: 24px 16px; border-right: 1px solid var(--line); font-size: 14px;
+  }
+  nav h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; }
+  nav a { display: block; color: var(--fg); text-decoration: none; padding: 3px 8px; border-radius: 6px; }
+  nav a:hover { background: var(--card); color: var(--accent); }
+  nav a.sub { padding-left: 22px; color: var(--muted); }
+  main { padding: 32px 40px 80px; min-width: 0; }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  h2 { font-size: 24px; margin: 48px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 18px; margin: 28px 0 6px; }
+  .lead { color: var(--muted); margin-top: 0; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; }
+  code { background: var(--code-bg); padding: 1px 6px; border-radius: 5px; }
+  pre { background: var(--code-bg); padding: 12px 16px; border-radius: 8px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  .what { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+          border-radius: 8px; padding: 12px 16px; margin: 12px 0 20px; }
+  .lines { color: var(--muted); font-weight: 600; font-size: 14px; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .03em;
+         padding: 1px 8px; border-radius: 999px; vertical-align: 2px; margin-left: 6px; }
+  .tag.new { color: var(--new); background: var(--new-bg); }
+  .tag.debug { color: var(--debug); background: var(--debug-bg); }
+  .tag.same { color: var(--same); background: var(--same-bg); }
+  .tag.bug { color: var(--bug); background: var(--bug-bg); }
+  ul, ol { padding-left: 22px; }
+  li { margin: 3px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+  th, td { border: 1px solid var(--line); padding: 7px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--card); }
+  .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; }
+  .flow span { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 14px; }
+  .flow b { color: var(--muted); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin: 16px 0 0; }
+  footer { margin-top: 60px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 860px) {
+    .wrap { grid-template-columns: 1fr; }
+    nav { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--line); }
+    main { padding: 24px 18px 60px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <h2>Contents</h2>
+  <a href="#overview">Overview</a>
+  <a href="#telemetry">1. Red_Left_Dynamic_Telemetry</a>
+  <a class="sub" href="#t-header">Header &amp; settings</a>
+  <a class="sub" href="#t-fields">Debug fields</a>
+  <a class="sub" href="#t-init">init / start</a>
+  <a class="sub" href="#t-loop">loop</a>
+  <a class="sub" href="#t-check">checkHiveTip</a>
+  <a href="#window">2. TagVisibilityWindow</a>
+  <a href="#smart">3. Red_Left_Dynamic_Smart</a>
+  <a class="sub" href="#s-settings">Settings</a>
+  <a class="sub" href="#s-init">init / init_loop</a>
+  <a class="sub" href="#s-start">start (new flow)</a>
+  <a class="sub" href="#s-loop">loop</a>
+  <a class="sub" href="#s-recheck">stoppedRecheck</a>
+  <a class="sub" href="#s-helpers">Helpers</a>
+  <a href="#calib">4. Hive_View_Calibration</a>
+  <a class="sub" href="#c-settings">Settings &amp; fields</a>
+  <a class="sub" href="#c-init">init / start</a>
+  <a class="sub" href="#c-loop">loop</a>
+  <a class="sub" href="#c-helpers">Helpers &amp; log</a>
+  <a href="#together">How they fit together</a>
+</nav>
+
+<main>
+<h1>BIOBUZZ Hive Tip Check: Program Walkthrough</h1>
+<p class="lead">This explains, block by block, the three programs written to diagnose and fix the red Dynamic auto's hive tip check, plus the helper class one of them uses.</p>
+
+<section id="overview">
+<p>The programs total about 1,100 lines, and much of that repeats <code>Red_Left_Dynamic</code> (imports, paths, shooting helpers). So this walks through each one <b>block by block</b>, with line numbers. Code copied unchanged from the original is marked as such. File paths are relative to <code>TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedro/</code>.</p>
+<div class="legend">
+  <span><span class="tag same">SAME</span> unchanged from <code>Red_Left_Dynamic</code></span>
+  <span><span class="tag new">NEW</span> new logic</span>
+  <span><span class="tag debug">DEBUG</span> telemetry only, marked <code>// DEBUG-TELEMETRY</code></span>
+  <span><span class="tag bug">BUG</span> original logic error</span>
+</div>
+</section>
+
+<!-- ============================ 1 ============================ -->
+<h2 id="telemetry">1. <code>Red_Left_Dynamic_Telemetry</code> <span class="lines">313 lines · auto/</span></h2>
+<div class="what"><b>What it is:</b> an exact copy of <code>Red_Left_Dynamic</code>, with display-only telemetry added. The robot drives and decides exactly as the original does. Run it to see why the hive check fails.</div>
+
+<h3 id="t-header">Header and settings <span class="lines">lines 1–59</span> <span class="tag same">SAME</span></h3>
+<ul>
+  <li><b>Lines 1–28:</b> imports. These are the Ivy command helpers (<code>sequential</code>, <code>race</code>, <code>waitMs</code>, <code>waitUntil</code>, <code>conditional</code>, <code>instant</code>, <code>follow</code>), shooter and transfer constants, and the robot subsystems.</li>
+  <li><b>Line 30:</b> <code>@Autonomous(name = "Red_Left_Dynamic_Telemetry")</code> is the name shown on the Driver Station. This and the class name on <b>line 31</b> are the only changes in this section.</li>
+  <li><b>Lines 33–47:</b> timing and position settings, unchanged. The ones that matter for the check:
+    <ul>
+      <li><code>CHECK_WAIT_MS = 5000</code>: the wait before checking.</li>
+      <li><code>HIVE_TIP_TIMEOUT_MS = 1000</code>: how long the check looks.</li>
+      <li><code>TURRET_CHECK_POS = 0.275</code>: where the camera points.</li>
+    </ul>
+  </li>
+  <li><b>Lines 49–59:</b> the paths object, the subsystems, and the state variables <code>transferPower</code>, <code>shooterOn</code> and <code>hiveTipped</code>.</li>
+</ul>
+
+<h3 id="t-fields">New debug fields <span class="lines">lines 61–76</span> <span class="tag debug">DEBUG</span></h3>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td><code>lastLoopNs</code>, <code>loopMs</code>, <code>maxLoopMs</code></td><td>How long each loop takes, plus the worst loop</td></tr>
+  <tr><td><code>checkWindowActive</code></td><td>True only during the 1 s check</td></tr>
+  <tr><td><code>checkLoops</code>, <code>checkValidLoops</code>, <code>checkNewFrames</code>, <code>checkLoopsWithTags</code></td><td>Counted during the check: total loops, loops with a usable frame, loops that got a new frame, loops that saw red tags</td></tr>
+  <tr><td><code>checkMaxTags</code></td><td>The most tags seen in any one loop</td></tr>
+  <tr><td><code>checkUprightLoops[2]</code></td><td>How many loops each cell read upright</td></tr>
+  <tr><td><code>checkTagsAtDecision</code>, <code>checkUprightCellAtDecision</code>, <code>checkPoseAtDecision</code></td><td>A snapshot of the moment the decision was made</td></tr>
+</table>
+
+<h3 id="t-init"><code>init()</code> and <code>start()</code> <span class="lines">lines 79–111</span> <span class="tag same">SAME</span></h3>
+<p><b><code>init()</code></b>:</p>
+<ol>
+  <li>Reset the Ivy scheduler.</li>
+  <li>Create the Pedro follower and set the start pose (53.5, 6.5, 180°).</li>
+  <li>Create the flap, intake, transfer, shooter and turret, and set the turret to 0.375.</li>
+  <li>Create the camera: <code>new ArducamVision(hardwareMap, true)</code>, where <code>true</code> means red alliance.</li>
+  <li>Show the program name on the Driver Station.</li>
+</ol>
+<p><b><code>start()</code></b> schedules the whole auto as one sequence:</p>
+<div class="flow">
+  <span>Preload shot</span><b>→</b><span>seq1Path1</span><b>→</b><span>seq1Path2 (slow)</span><b>→</b><span>seq1Path3</span><b>→</b>
+  <span>Turret → 0.275</span><b>→</b><span>Wait 5 s</span><b>→</b><span>checkHiveTip</span><b>→</b><span>tipped ? 2a : 2b</span>
+</div>
+
+<h3 id="t-loop"><code>loop()</code> <span class="lines">lines 114–180</span></h3>
+<ul>
+  <li><b>Lines 115–123</b> <span class="tag debug">DEBUG</span> compute this loop's duration and the worst so far.</li>
+  <li><b>Line 124</b> <span class="tag same">SAME</span> <code>vision.update()</code> reads the newest camera result.</li>
+  <li><b>Lines 126–148</b> <span class="tag debug">DEBUG</span> only while the check is running, record this loop's numbers: did we have a valid frame, was it new, how many red tags, and is cell 0 or cell 1 upright.</li>
+  <li><b>Lines 150–161</b> <span class="tag same">SAME</span> update Pedro, run the scheduled commands, keep the intake and transfer powered, run the shooter, and show pose, "Following", "Hive tipped", "Red tags" and the shooter speed.</li>
+  <li><b>Lines 163–177</b> <span class="tag debug">DEBUG</span> show the debug values on screen, plus the camera's own status from <code>vision.addTelemetry</code> (state, FPS, frame age, exposure).</li>
+  <li><b>Line 179:</b> send the telemetry to the Driver Station.</li>
+</ul>
+
+<h3 id="t-check"><code>checkHiveTip()</code> <span class="lines">lines 191–214</span></h3>
+<ul>
+  <li><b>First <code>instant</code>:</b> <code>hiveTipped = true</code> <span class="tag same">SAME</span>, plus <code>checkWindowActive = true</code> <span class="tag debug">DEBUG</span> to start recording.</li>
+  <li><b><code>race(...)</code></b> <span class="tag same">SAME</span> waits until a red tag is seen or 1 s passes, whichever comes first.</li>
+  <li><b>Last <code>instant</code>:</b> <code>hiveTipped = allianceTagCount() == 0</code> <span class="tag bug">BUG</span>. It re-reads the camera, so a tag the race just saw can be lost. Then the debug lines stop recording and save the tag count, upright cell and pose.</li>
+</ul>
+
+<h3>The rest <span class="lines">lines 216–312</span> <span class="tag same">SAME</span></h3>
+<ul>
+  <li><code>allianceTagCount()</code> adds the red tags seen in cell 0 and cell 1.</li>
+  <li><code>sequence2a()</code> and <code>sequence2b()</code> are the two follow-up routes.</li>
+  <li><code>preloadShot()</code> spins up for 3.5 s, then feeds for 1.5 s.</li>
+  <li><code>shotAfterPath()</code> sets turret and speed, waits 1 s, then feeds for 1.5 s.</li>
+  <li><code>transferForward()</code> and <code>transferReverse()</code> set the transfer power.</li>
+</ul>
+
+<!-- ============================ 2 ============================ -->
+<h2 id="window">2. <code>TagVisibilityWindow</code> <span class="lines">90 lines · teleop/methods/</span></h2>
+<div class="what"><b>What it is:</b> the helper used by the Smart auto. It's a list of the last N camera frames, recording for each whether the tags were seen. It has no hardware code, so it can be unit tested (<code>TagVisibilityWindowTest</code>, 7 tests).</div>
+<ul>
+  <li><b>Line 14:</b> the three possible answers, <code>VISIBLE</code>, <code>NOT_VISIBLE</code> and <code>UNKNOWN</code>.</li>
+  <li><b>Lines 16–20:</b> <code>seen[]</code> is a circular buffer of yes/no values, one per frame. <code>count</code> is how many slots are filled, <code>next</code> is where the next frame goes, and <code>staleFrames</code> counts rejected frames.</li>
+  <li><b>Lines 27–30, constructor:</b> the window size (10) and <code>minVisibleFrames</code> (3), the number of frames out of the window that must see tags to call it "visible".</li>
+  <li><b>Lines 32–36, <code>reset()</code>:</b> empty the window.</li>
+  <li><b>Lines 42–52, <code>addFrame(fresh, tagCount)</code>:</b>
+    <ul>
+      <li>If the frame isn't fresh, count it as stale and <b>stop</b>. Stale frames never enter the window, so a lagging camera can't fill it with zeros.</li>
+      <li>Otherwise, store "tags seen?" in the next slot, wrapping around after 10. The oldest frame drops out.</li>
+    </ul>
+  </li>
+  <li><b>Lines 54–77:</b> getters for full, frame count, size, stale count, and visible count.</li>
+  <li><b>Lines 80–89, <code>result()</code>:</b></li>
+</ul>
+<table>
+  <tr><th>Window contents</th><th>Result</th><th>Meaning</th></tr>
+  <tr><td>Fewer than 10 fresh frames</td><td><code>UNKNOWN</code></td><td>Not enough evidence</td></tr>
+  <tr><td>3 or more of 10 saw tags</td><td><code>VISIBLE</code></td><td>Not tipped</td></tr>
+  <tr><td>0 of 10 saw tags</td><td><code>NOT_VISIBLE</code></td><td>Tipped</td></tr>
+  <tr><td>1 or 2 of 10 saw tags</td><td><code>UNKNOWN</code></td><td>One stray detection isn't proof either way</td></tr>
+</table>
+
+<!-- ============================ 3 ============================ -->
+<h2 id="smart">3. <code>Red_Left_Dynamic_Smart</code> <span class="lines">409 lines · auto/</span></h2>
+<div class="what"><b>What it is:</b> a copy of <code>Red_Left_Dynamic</code> with a new hive check. It watches while driving, rechecks when needed, and makes another near-side shot unless the tip is confirmed.</div>
+
+<h3 id="s-settings">Settings <span class="lines">lines 57–87</span></h3>
+<p>Lines 57–68 keep the same timing, turret and shooter values <span class="tag same">SAME</span>. The fixed 0.275 check position and the 5 s wait are gone.</p>
+<table>
+  <tr><th>Line</th><th>Setting</th><th>Value</th><th>Meaning</th></tr>
+  <tr><td>71</td><td><code>RED_ALLIANCE</code></td><td>true</td><td>Red alliance</td></tr>
+  <tr><td>73</td><td><code>TARGET_CELL</code></td><td>1</td><td>Red audience cell (tags 34–37), where the preload shot goes and the cell the camera watches</td></tr>
+  <tr><td>75</td><td><code>WINDOW_FRAMES</code></td><td>10</td><td>How many fresh frames to look at</td></tr>
+  <tr><td>77</td><td><code>MIN_VISIBLE_FRAMES</code></td><td>3</td><td>How many of those must see tags to count as "visible"</td></tr>
+  <tr><td>79</td><td><code>OBSERVE_SPEED</code></td><td>0.35</td><td>Slower speed for <code>seq1Path3</code>, so the camera gets clear frames</td></tr>
+  <tr><td>81</td><td><code>RECHECK_SETTLE_MS</code></td><td>300</td><td>Pause after stopping, before rechecking</td></tr>
+  <tr><td>83</td><td><code>RECHECK_TIMEOUT_MS</code></td><td>1500</td><td>The longest the recheck may take</td></tr>
+  <tr><td>85</td><td><code>CHECK_POSE</code></td><td>(24, 12, 180°)</td><td>End of <code>seq1Path3</code>, used for the path back after the near-side shot. Must match <code>Paths_Red_Left_Dynamic</code></td></tr>
+  <tr><td>87</td><td><code>Phase</code></td><td>enum</td><td><code>WAITING</code>, <code>WATCHING_MOVING</code>, <code>SETTLING</code>, <code>RECHECKING</code>, <code>DONE</code></td></tr>
+</table>
+
+<h3>Fields <span class="lines">lines 89–118</span></h3>
+<ul>
+  <li>The paths object, the 10-frame window, the subsystems, and <code>vision</code> plus <code>visionError</code> (set if the camera fails to open).</li>
+  <li><code>targetX</code> and <code>targetY</code>: the field position of the watched cell, used for aiming.</li>
+  <li>The check state: <code>phase</code>, <code>movingResult</code>, <code>recheckResult</code>, <code>recheckRan</code>, <code>hiveTipped</code>, and <code>decision</code> (a sentence shown on screen).</li>
+  <li><b>Lines 113–117</b> <span class="tag debug">DEBUG</span> loop timing.</li>
+</ul>
+
+<h3 id="s-init"><code>init()</code> <span class="lines">lines 120–155</span> and <code>init_loop()</code> <span class="lines">lines 158–176</span></h3>
+<ul>
+  <li><b>Lines 124–127</b> <span class="tag new">NEW</span> turn on <b>manual bulk caching</b> on both hubs, as TeleOp does. Sensor reads are then grouped into one call per loop, which keeps the loop fast and the frames fresh.</li>
+  <li><b>Lines 129–137</b> <span class="tag same">SAME</span> the same setup as the original (follower, start pose, subsystems, turret at 0.375).</li>
+  <li><b>Lines 139–145</b> <span class="tag new">NEW</span> create the camera inside <code>try/catch</code>. If it fails, the auto keeps running with no camera. The check then never gets fresh frames, the answer is <code>UNKNOWN</code>, and the robot makes the near-side shot. It doesn't crash.</li>
+  <li><b>Lines 147–149</b> <span class="tag new">NEW</span> look up the field position of the cell to aim at, (59.25, 56.24).</li>
+  <li><b><code>init_loop()</code></b> <span class="tag new">NEW</span> runs repeatedly between Init and Start. It clears the bulk cache, then calls <code>vision.update()</code>. This lets the camera apply its 4 ms exposure <b>before</b> the match starts; the original only does this after Start. <span class="tag debug">DEBUG</span> It also shows the camera status, so you can confirm it's streaming before pressing Start.</li>
+</ul>
+
+<h3 id="s-start"><code>start()</code>: the new flow <span class="lines">lines 179–214</span> <span class="tag new">NEW</span></h3>
+<p>Start the camera stream and turn the intake on. The preload shot, <code>seq1Path1</code> and slow <code>seq1Path2</code> are unchanged.</p>
+<ol>
+  <li><b>Step 1 (lines 189–195), watch while moving:</b> empty the window and set the phase to <code>WATCHING_MOVING</code>. Drive <code>seq1Path3</code> at 35% speed, then store the window's answer in <code>movingResult</code>.</li>
+  <li><b>Step 2 (lines 197–202), decide or recheck:</b> if <code>movingResult</code> is <code>NOT_VISIBLE</code>, mark it tipped ("TIPPED (moving check)"). Otherwise, run <code>stoppedRecheck()</code>.</li>
+  <li><b>Step 3 (lines 204–209), near-side shot:</b> if the tip isn't confirmed, run <code>scoreNearSide()</code>.</li>
+  <li><b>Step 4 (line 212), far side:</b> <code>sequence2a()</code>, in every case.</li>
+</ol>
+<div class="flow">
+  <span>seq1Path3 slow, watching</span><b>→</b><span>0 of 10 saw tags?</span><b>yes →</b><span>Tipped</span><b>→</b><span>Far side (2a)</span>
+</div>
+<div class="flow">
+  <span>Otherwise</span><b>→</b><span>Stop, settle 0.3 s</span><b>→</b><span>10 fresh frames</span><b>→</b><span>0 saw tags? Tipped → far side</span>
+</div>
+<div class="flow">
+  <span>Visible or unknown</span><b>→</b><span>Back to preload spot</span><b>→</b><span>Shoot</span><b>→</b><span>Back to check pose</span><b>→</b><span>Far side (2a)</span>
+</div>
+
+<h3 id="s-loop"><code>loop()</code> <span class="lines">lines 217–275</span></h3>
+<ul>
+  <li><b>Lines 218–220</b> <span class="tag new">NEW</span> clear the bulk cache. This must happen every loop when caching is manual.</li>
+  <li><b>Lines 222–229</b> <span class="tag debug">DEBUG</span> loop timing.</li>
+  <li><b>Lines 231–234:</b> read the camera, then update Pedro.</li>
+  <li><b>Lines 235–237</b> <span class="tag new">NEW</span> while the check is running, <b>aim the turret at the cell from odometry</b> (<code>turret.aimAt</code>) every loop, instead of a fixed 0.275.</li>
+  <li><b>Lines 238–240</b> <span class="tag new">NEW</span> while watching or rechecking, add this loop's frame to the window. It counts as fresh only if the camera is streaming and the frame is valid and new.</li>
+  <li><b>Lines 241–247</b> <span class="tag same">SAME</span> run commands, intake, transfer, shooter.</li>
+  <li><b>Lines 249–253:</b> show pose, Following, Hive tipped, <b>Decision</b> and shooter speed.</li>
+  <li><b>Lines 255–273</b> <span class="tag debug">DEBUG</span> loop time, heading, turret position, check phase, window counts (visible / frames / size), stale frames, the moving check and recheck results, tag counts per cell, and the camera status.</li>
+</ul>
+<p><b><code>stop()</code></b> (lines 278–285): stop the motors and close the camera, skipping the camera if it never opened.</p>
+
+<h3 id="s-recheck"><code>stoppedRecheck()</code> <span class="lines">lines 288–312</span> <span class="tag new">NEW</span></h3>
+<ol>
+  <li>Mark that the recheck ran, and set the phase to <code>SETTLING</code>. The turret keeps aiming.</li>
+  <li>Wait 300 ms so the robot and turret stop moving.</li>
+  <li>Empty the window and set the phase to <code>RECHECKING</code>. Only frames from standing still count.</li>
+  <li>Wait until 10 fresh frames are in, or 1.5 s passes.</li>
+  <li>Read the answer:
+    <ul>
+      <li><code>NOT_VISIBLE</code> → tipped.</li>
+      <li><code>VISIBLE</code> → "NOT TIPPED: score near side".</li>
+      <li><code>UNKNOWN</code> → "UNKNOWN: score near side".</li>
+    </ul>
+  </li>
+</ol>
+
+<h3 id="s-helpers">Helpers <span class="lines">lines 314–343</span> <span class="tag new">NEW</span></h3>
+<ul>
+  <li><b><code>finishCheck()</code>:</b> store the result, set the on-screen sentence, and mark the phase <code>DONE</code>. Turret aiming stops here.</li>
+  <li><b><code>scoreNearSide()</code>:</b> drive back to the preload spot (<code>seq2bPath1</code>) and shoot with the preload settings (turret 0.375, normal speed). Then drive a new straight line back to the check pose, so <code>sequence2a</code> starts where it expects.</li>
+  <li><b><code>isWatching()</code>:</b> true during watching, settling and rechecking. This controls turret aiming.</li>
+  <li><b><code>isFreshFrame()</code>:</b> camera open and streaming, frame valid (newer than 100 ms) and new this loop.</li>
+  <li><b><code>targetTagCount()</code>:</b> tags seen in the watched cell only (cell 1), not both cells.</li>
+</ul>
+<p><b>The rest</b> (lines 345–408) <span class="tag same">SAME</span>: <code>sequence2a()</code>, <code>preloadShot()</code>, <code>shotAfterPath()</code>, <code>transferForward()</code> and <code>transferReverse()</code>. <code>sequence2b()</code> was removed because this flow doesn't use it.</p>
+
+<!-- ============================ 4 ============================ -->
+<h2 id="calib">4. <code>Hive_View_Calibration</code> <span class="lines">355 lines · teleop/tests/</span></h2>
+<div class="what"><b>What it is:</b> a TeleOp you drive by hand. The turret keeps aiming at a cell, and each camera frame is saved to a CSV file. It shows where on the field the camera can and can't see the tags.</div>
+
+<h3 id="c-settings">Settings and fields <span class="lines">lines 45–86</span></h3>
+<table>
+  <tr><th>Setting</th><th>Value</th><th>Meaning</th></tr>
+  <tr><td><code>LOG_DIR</code></td><td>hive_view_logs</td><td>Folder for logs, under <code>/sdcard/FIRST/</code></td></tr>
+  <tr><td><code>SETTLE_DEG</code>, <code>SETTLE_MS</code></td><td>1.0°, 150 ms</td><td>The turret counts as "settled" once its command hasn't moved more than 1° for 150 ms</td></tr>
+  <tr><td><code>FLUSH_MS</code></td><td>1000</td><td>Save the file to storage once a second, so a crash loses at most 1 s of data</td></tr>
+  <tr><td><code>BIN_IN</code>, <code>BINS</code></td><td>10 in, 12</td><td>The on-screen table groups distance in 10-inch steps, 0–120 in</td></tr>
+</table>
+<ul>
+  <li>The hubs, follower, drivetrain, turret and camera.</li>
+  <li>The selection: <code>redAlliance</code>, <code>targetCell</code>, and the cell's field position.</li>
+  <li>The controls: <code>labelTipped</code> (the truth label you set), <code>logging</code> (on or paused), and <code>prevY</code>/<code>prevA</code>. Those last two let one button press toggle once, rather than every loop while held.</li>
+  <li>The log file: writer, path, error, row count, last save time, and start time.</li>
+  <li>Measurements: loop time, last heading and turning speed, last turret angle, and when the turret last moved.</li>
+  <li><code>binFrames</code> and <code>binSeen</code>: the counts for the "seen % by distance" table.</li>
+</ul>
+
+<h3 id="c-init"><code>init()</code>, <code>init_loop()</code>, <code>start()</code> <span class="lines">lines 89–147</span></h3>
+<ul>
+  <li><b><code>init()</code>:</b> turn on bulk caching, create the follower, drivetrain, turret and camera (inside try/catch), then <code>applySelection()</code>.</li>
+  <li><b><code>init_loop()</code>:</b> the D-pad picks the alliance (left Blue, right Red) and the cell (up 0, down 1). Each change re-runs <code>applySelection()</code>. It updates the camera, so exposure is set before Start, and shows the selection, start pose, cell position and camera status.</li>
+  <li><b><code>start()</code>:</b> start the camera stream, note the start time, and open a new log file.</li>
+</ul>
+
+<h3 id="c-loop"><code>loop()</code> <span class="lines">lines 150–242</span></h3>
+<ol>
+  <li>Clear the bulk cache and measure loop time.</li>
+  <li>Update Pedro (odometry) and the camera.</li>
+  <li><b>Drive with the sticks:</b> left stick moves, right stick turns, as in TeleOp.</li>
+  <li><b>Aim the turret</b> at the cell from odometry, unless <b>X</b> is held.</li>
+  <li><b>Y</b> toggles the TIPPED / NOT TIPPED label. <b>A</b> pauses or resumes logging. Each counts one press at a time.</li>
+  <li>Work out the heading, the turning speed, and whether the turret has been still for 150 ms or more.</li>
+  <li>Work out the distance from the robot to the cell.</li>
+  <li>Read the camera: streaming, valid, new, and fresh (all three together), plus tag counts for cell 0, cell 1 and the target cell.</li>
+  <li>If the frame is fresh and labeled NOT TIPPED, add it to the distance table: one more frame in that distance band, and one more "seen" if it had tags.</li>
+  <li>If logging is on and a new frame arrived, <b>write one CSV row</b>.</li>
+  <li>Save the file to storage once a second.</li>
+  <li>Show the label, logging state, file path, row count, pose, distance, turret angle and limit and still time, turning speed, tag counts, loop time, the <b>seen % by distance</b> table, and the camera status.</li>
+</ol>
+<p><b><code>stop()</code></b> (lines 245–251): stop the wheels, <b>close the log file</b>, and close the camera.</p>
+
+<h3 id="c-helpers">Helpers and the log file <span class="lines">lines 253–354</span></h3>
+<ul>
+  <li><b><code>applySelection()</code>:</b> set the start pose from the chosen alliance's Dynamic auto, tell the camera which alliance it is, and look up the chosen cell's field position.</li>
+  <li><b><code>clearCache()</code>:</b> clear the bulk cache on both hubs.</li>
+  <li><b><code>addVisionTelemetry()</code>:</b> show the camera status, or the error if it failed to open.</li>
+  <li><b><code>openLog()</code>:</b> create <code>/sdcard/FIRST/hive_view_logs/</code> if needed, then open <code>hive_view_&lt;date_time&gt;.csv</code>. Write a first line with the alliance, cell and cell position, then the column names. Any error is shown on screen instead of crashing.</li>
+  <li><b><code>writeRow()</code>:</b> write one line per frame with 22 values (listed below).</li>
+  <li><b><code>flushLog()</code> and <code>closeLog()</code>:</b> save the file and close it.</li>
+  <li><b><code>normalizeDeg()</code>:</b> keep angle differences between −180° and 180°, so turning across 180° doesn't show as a huge spin.</li>
+</ul>
+<p><b>CSV columns:</b></p>
+<pre><code>t_ms, label, x, y, heading_deg, dist_in, turret_pos, turret_deg, aim_limited,
+turret_still_ms, heading_rate_dps, streaming, valid, fresh, fps,
+cell0_tags, cell1_tags, target_tags, cell0_up, cell1_up, upright_cell, loop_ms</code></pre>
+<p>To copy the logs from the robot: <code>adb pull /sdcard/FIRST/hive_view_logs/</code></p>
+
+<!-- ============================ together ============================ -->
+<h2 id="together">How the three fit together</h2>
+<table>
+  <tr><th>Program</th><th>Driver Station list</th><th>Changes robot behavior?</th><th>Purpose</th></tr>
+  <tr><td><code>Red_Left_Dynamic_Telemetry</code></td><td>Autonomous · Auto</td><td>No</td><td>Shows why the original check fails</td></tr>
+  <tr><td><code>Hive_View_Calibration</code></td><td>TeleOp · Testing</td><td>It's a TeleOp you drive</td><td>Maps where the camera can see the tags, and saves a log</td></tr>
+  <tr><td><code>Red_Left_Dynamic_Smart</code></td><td>Autonomous · Auto</td><td>Yes, a new check flow</td><td>The fixed auto. Its blindspot filter still needs the calibration numbers</td></tr>
+</table>
+<p><b>Suggested order:</b></p>
+<div class="flow">
+  <span>1. Telemetry run</span><b>→</b><span>2. Calibration runs (not tipped, then tipped)</span><b>→</b><span>3. Smart auto</span>
+</div>
+
+<footer>Branch <code>arush/bugfixes</code>. None of these programs has been run on the robot yet. The <code>DEBUG-TELEMETRY</code> blocks can be removed once diagnosis is done.</footer>
+</main>
+</div>
+</body>
+</html>
